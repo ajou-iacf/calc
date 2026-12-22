@@ -1875,12 +1875,12 @@ function resetReserveRows() {
       // 고용노동부 방식: 1일 평균임금은 소수점 둘째 자리 기준 (정확한 비율로 계산 후 원단위 절사/반올림)
       const daily3mRaw = (days3m > 0 && pay3m > 0) ? (pay3m / days3m) : 0;
       const daily3mMoel = Math.round(daily3mRaw * 100) / 100;
-      const amt3m = (days > 0 && daily3mRaw > 0) ? Math.floor(daily3mRaw * 30 * (days / 365)) : 0;
+      const amt3m = (days > 0 && daily3mRaw > 0) ? Math.ceil(daily3mRaw * 30 * (days / 365)) : 0;
 
       const totalQPay = payoutAllExcelRows.reduce((acc, r) => acc + (Number(r.totalPay) || 0), 0);
       const dailyAllRaw = (days > 0 && totalQPay > 0) ? (totalQPay / days) : 0;
       const dailyAllMoel = Math.round(dailyAllRaw * 100) / 100;
-      const amtAll = (days > 0 && dailyAllRaw > 0) ? Math.floor(dailyAllRaw * 30 * (days / 365)) : 0;
+      const amtAll = (days > 0 && dailyAllRaw > 0) ? Math.ceil(dailyAllRaw * 30 * (days / 365)) : 0;
 
       const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
       setT('sev-3m-foot-days-label', `합계 [ ${days3m}일 ]`);
