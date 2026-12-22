@@ -1,0 +1,2770 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교외연구과제 퇴직금 계산기</title>
+  <meta name="claude:search" content="연구과제별 퇴직금 적립액과 지급 정산 차액을 계산하는 행정 도구입니다. AIMS2 엑셀 표를 복사해 붙여넣으면 연구과제 기본정보를 읽어와, 전자결재 기안문과 담당자 메일 본문을 만듭니다." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- 브라우저 내장 OCR (Tesseract.js). 인식은 브라우저 안에서 처리 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" />
+  <style>
+    :root {
+      --navy: #16288a;
+      --navy-dark: #0e1c66;
+      --ink: #0f1f5c;
+      --accent: #2f4fd8;
+      --bg: #f3f6fc;
+      --card: #ffffff;
+      --line: #e4e9f4;
+      --field: #f3f6fc;
+      --field-line: #e0e6f3;
+      --text: #14204d;
+      --muted: #5d6a8f;
+      --yellow: #fde047;
+      --yellow-ink: #4a3b00;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Noto Sans KR', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    .text-muted { color: var(--muted); }
+    .text-ink { color: var(--ink); }
+
+    .app-header { background: #ffffff; border-bottom: 1px solid var(--line); }
+    .logo-badge {
+      width: 40px; height: 40px; border-radius: 12px; background: var(--navy); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem; flex-shrink: 0;
+    }
+    .tab-wrap { background: #eaeffb; padding: 5px; border-radius: 9999px; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 8px 30px rgba(22, 40, 138, 0.05);
+    }
+    .card-pad { padding: 24px; }
+    @media (min-width: 640px) { .card-pad { padding: 28px 32px; } }
+
+    .card-title { font-size: 1.2rem; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+    .divider { border: 0; border-top: 1px solid var(--line); margin: 0; }
+
+    .pill-yellow {
+      display: inline-flex; align-items: center; background: var(--yellow); color: var(--yellow-ink);
+      font-weight: 800; font-size: 0.75rem; padding: 3px 12px; border-radius: 9999px;
+    }
+    .pill-soft {
+      display: inline-flex; align-items: center; background: #e6ecfb; color: var(--navy);
+      font-weight: 800; font-size: 0.75rem; padding: 3px 12px; border-radius: 9999px;
+    }
+
+    .field-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+    .input-field {
+      width: 100%;
+      border: 1px solid var(--field-line);
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+      background-color: var(--field);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(47, 79, 216, 0.14);
+    }
+    .input-field::placeholder { color: #98a3c4; font-weight: 400; }
+    .num-input { text-align: right; font-variant-numeric: tabular-nums; }
+    .select-compact { width: auto; padding-right: 30px; font-weight: 700; color: var(--navy); background-color: #ffffff; }
+
+    .dropzone { border: 2px dashed #c5cfe8; background: #f7f9fe; border-radius: 20px; }
+    .dropzone:focus { outline: none; border-color: var(--accent); }
+    textarea.dropzone { padding: 16px 18px; font-size: 0.75rem; line-height: 1.7; color: var(--text); width: 100%; resize: vertical; }
+    textarea.dropzone:focus { background: #ffffff; outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47, 79, 216, 0.12); }
+
+    .guide-panel { background: #f3f6fd; border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+    .guide-panel li { margin-top: 8px; }
+
+    .btn-primary {
+      background-color: var(--navy);
+      color: #ffffff;
+      font-weight: 700;
+      border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 0.875rem;
+      border: 0;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background-color: var(--navy-dark); }
+    .btn-primary:active { transform: scale(0.99); }
+    .btn-primary:disabled { background-color: #a7b1dc; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background-color: #eef2fb;
+      color: var(--navy);
+      font-weight: 700;
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-size: 0.875rem;
+      border: 0;
+      transition: background-color 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background-color: #e1e8f8; }
+
+    .chip-btn {
+      background-color: #eef2fb;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 0.8rem;
+      border-radius: 9999px;
+      padding: 7px 15px;
+      border: 0;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease;
+    }
+    .chip-btn:hover { background-color: #e1e8f8; }
+
+    .tab-btn {
+      border-radius: 9999px;
+      padding: 9px 18px;
+      font-weight: 700;
+      font-size: 0.875rem;
+      border: 0;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .tab-btn.active { background-color: var(--navy); color: #ffffff; box-shadow: 0 4px 12px rgba(22, 40, 138, 0.24); }
+    .tab-btn:not(.active) { background-color: transparent; color: var(--navy); }
+    .tab-btn:not(.active):hover { background-color: #dde5f8; }
+
+    .row-warn td { background-color: #fffbeb !important; }
+    .date-check { border-color: #f59e0b !important; background-color: #fffbeb !important; }
+
+    /* 전자결재 기안문 복사 영역: 굴림 12pt (복사 시 서식이 빠지지 않도록 인라인 스타일도 함께 지정) */
+    .gulim-notice-doc,
+    .gulim-notice-doc * {
+      font-family: 'Gulim', '굴림', sans-serif !important;
+      font-size: 12pt !important;
+      line-height: 1.55 !important;
+      color: #111827 !important;
+    }
+
+    .toast-banner {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background-color: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 9999;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 인쇄: 전자결재 기안문 미리보기만 출력 */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; }
+      .card { box-shadow: none; border: 0; }
+      .card-pad { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 상단 헤더 -->
+  <header class="app-header no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="logo-badge" aria-hidden="true">A</div>
+        <div class="min-w-0">
+          <p class="text-[11px] sm:text-xs font-semibold text-muted">아주대학교 산학협력단</p>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-ink">교외연구과제 퇴직금 계산기</h1>
+        </div>
+      </div>
+      <div class="tab-wrap self-start md:self-auto">
+        <button id="tab-reserve" type="button" class="tab-btn active" onclick="switchTab('reserve')">1. 퇴직금 적립</button>
+        <button id="tab-payout" type="button" class="tab-btn" onclick="switchTab('payout')">2. 퇴직금 지급</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- 산식 / 단수 처리 -->
+    <section class="card card-pad no-print">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="min-w-0">
+          <span id="formula-pill" class="pill-soft">퇴직급여충당금 = (월 평균임금 × 1/12) × 실제 참여 개월 수</span>
+          <p id="formula-desc" class="text-sm text-muted mt-2">해당 과제 참여 기간 중 월 평균임금 × 1/12 × 실제 참여 개월 수 기준으로 과제별 적립액을 산출합니다.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="round-wrap" class="flex items-center gap-2">
+            <label for="round-mode" class="text-xs font-semibold text-muted whitespace-nowrap">단수 처리</label>
+            <select id="round-mode" class="input-field select-compact" onchange="changeRoundMode(this.value)">
+              <option value="ceil10">10원 단위 올림(직원)</option>
+              <option value="ceil1" selected>1원 단위 올림(연구원/교원)</option>
+            </select>
+          </div>
+          <button type="button" class="chip-btn" onclick="printNotice()" title="전자결재 기안문 미리보기만 인쇄합니다">인쇄</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 대상 연구원 기본정보 + 캡처 자동입력 -->
+    <section class="card card-pad no-print space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="card-title">대상 연구원 기본정보</h2>
+          <div id="person-tabs" class="flex flex-wrap items-center gap-1.5"></div>
+          <button type="button" class="chip-btn" onclick="addPerson()">+ 연구원 추가</button>
+        </div>
+        <div class="flex items-center gap-3">
+          <p class="text-xs text-muted">캡처 자동입력 후 각 칸에서 바로 수정 가능</p>
+          <button type="button" class="chip-btn" onclick="resetPersonInfo()">초기화</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div>
+          <label for="emp-name" class="field-label">연구원 성명</label>
+          <input id="emp-name" type="text" class="input-field" placeholder="예: 홍길동" oninput="handlePersonInput()" onchange="handlePersonInput()" />
+        </div>
+        <div>
+          <label for="emp-id" class="field-label">사번</label>
+          <input id="emp-id" type="text" class="input-field" placeholder="예: 202000001" oninput="handlePersonInput()" onchange="handlePersonInput()" />
+        </div>
+        <div>
+          <label for="emp-rank" class="field-label">신분</label>
+          <input id="emp-rank" type="text" class="input-field" placeholder="예: 연구원" oninput="handlePersonInput()" onchange="handlePersonInput()" />
+        </div>
+        <div>
+          <label for="emp-dept" class="field-label">소속</label>
+          <input id="emp-dept" type="text" class="input-field" placeholder="예: OO연구소" oninput="handlePersonInput()" onchange="handlePersonInput()" />
+        </div>
+        <div>
+          <label for="emp-start" class="field-label">임용 시작일</label>
+          <input id="emp-start" type="date" class="input-field" oninput="handlePersonInput(true)" onchange="handlePersonInput(true)" />
+        </div>
+        <div>
+          <label for="emp-end" class="field-label">임용 종료일</label>
+          <input id="emp-end" type="date" class="input-field" oninput="handlePersonInput(true)" onchange="handlePersonInput(true)" />
+        </div>
+      </div>
+      <p id="tenure-summary" class="text-xs text-muted -mt-1">임용기간을 입력하면 재직 일수·개월 수가 자동으로 계산됩니다.</p>
+
+      <hr class="divider" />
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="pill-yellow">캡처 자동입력</span>
+          <span class="text-sm font-bold text-ink">AIMS2 상단 조회 화면 캡처 붙여넣기 (Ctrl+V)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="ocr-file-input" type="file" accept="image/*" class="hidden" onchange="handleOcrFileSelect(event)" />
+          <button type="button" class="chip-btn" onclick="triggerOcrFilePicker()">이미지 파일 선택</button>
+          <button type="button" class="chip-btn" onclick="clearOcrPreview()">지우기</button>
+        </div>
+      </div>
+
+      <div id="ocr-dropzone" tabindex="0" class="dropzone p-5 flex flex-col items-center justify-center min-h-[100px]" onclick="this.focus()">
+        <img id="ocr-preview-img" alt="캡처 미리보기" class="hidden w-full h-auto max-h-48 object-contain rounded-lg border border-[#d5ddf0] bg-white" />
+        <div id="ocr-placeholder" class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 w-full">
+          <div class="min-w-0 space-y-1">
+            <p id="ocr-status-text" class="text-sm text-slate-700">여기를 클릭하거나 화면 아무 곳에서 캡처 이미지(Win+Shift+S / Alt+PrtSc)를 Ctrl+V로 붙여넣으세요.</p>
+            <p id="ocr-raw-snippet" class="text-xs text-muted break-all select-text">연구자 성명·사번·신분·소속·임용기간을 자동 인식해 채워 넣으며, 입력 후 각 칸에서 바로 수정할 수 있습니다.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="ocr-copy-btn" type="button" class="hidden chip-btn" onclick="event.stopPropagation(); copyOcrRaw()">인식 원문 복사</button>
+            <button id="ocr-run-btn" type="button" class="btn-primary" disabled onclick="event.stopPropagation(); rerunOcr()">캡처 값 자동 채우기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1번 탭 -->
+    <section id="section-reserve" class="space-y-5">
+      <div class="card card-pad no-print space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-muted">AIMS2 [교외과제퇴직금적립현황(연구자)] 엑셀 호환</span>
+            </div>
+            <h2 class="card-title mt-2">과제별 퇴직금 적립액 단독 계산기</h2>
+            <p class="text-sm text-muted mt-1">AIMS2 <strong class="text-ink">교외과제퇴직금적립현황(연구자)</strong> 엑셀 표를 붙여넣은 뒤, 이번 공문에서 적립할 과제만 체크박스로 선택하세요.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="chip-btn" onclick="resetReserveRows()">초기화</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="pill-yellow">엑셀 붙여넣기</span>
+          <span class="text-sm font-bold text-ink">AIMS2 [교외과제퇴직금적립현황(연구자)] 내려받은 엑셀표를 복사(Ctrl+C) 후 붙여넣기 (Ctrl+V)</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5">
+          <div class="min-w-0 space-y-3">
+            <textarea
+              id="excel-paste-input"
+              rows="3"
+              class="dropzone font-mono"
+              placeholder="여기에 AIMS2 [퇴직금과제현황] 엑셀 표를 복사(Ctrl+C) 후 붙여넣기(Ctrl+V) 하세요.&#10;헤더·번호 열이 포함되거나 앞뒤 열이 잘려도 과제번호, 연구책임자, 과제명, 담당자, 지급월수, 급여합계, 적립액을 자동으로 인식합니다."
+            ></textarea>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p class="text-xs text-muted">팁: 엑셀 행을 여러 개 붙여넣고 원하는 과제만 체크해 계산할 수 있습니다.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn-secondary" onclick="applyExcelPaste(true)">기존 행에 추가</button>
+                <button type="button" class="btn-primary" onclick="applyExcelPaste(false)">엑셀 데이터 반영하기</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="guide-panel text-sm">
+            <p class="font-extrabold text-ink">엑셀 붙여넣기 안내</p>
+            <ul class="text-xs text-muted list-none p-0 mt-2">
+              <li><strong class="text-ink">범위는 자유롭게:</strong> 헤더·No 열이 있어도, 앞뒤 열이 잘려도 과제번호·연구시작일 모양으로 열 위치를 찾습니다.</li>
+              <li><strong class="text-ink">적립액 열</strong>은 기적립액으로, <strong class="text-ink">연구시작·종료일</strong>은 참여기간 기본값으로 들어갑니다.</li>
+              <li>지급월수가 연구기간보다 짧으면 <strong class="text-ink">참여 시작·종료일 확인</strong> 안내가 표시됩니다.</li>
+              <li>합계 행과 인식하지 못한 행은 자동으로 제외됩니다.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+
+      <div class="card card-pad no-print space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="pill-soft">적립 산출 결과</span>
+            <h3 class="card-title mt-1.5">과제별 퇴직금 적립금액 산출</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn-secondary text-xs" onclick="toggleAllReserveSelection(true)">전체 선택</button>
+            <button type="button" class="btn-secondary text-xs" onclick="toggleAllReserveSelection(false)">전체 해제</button>
+            <button type="button" class="btn-primary text-xs" onclick="addReserveRow()">+ 과제 행 추가</button>
+          </div>
+        </div>
+
+        <div id="reserve-warn" class="hidden text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2"></div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-[1300px] w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold">
+                <th class="py-3 px-2.5 text-center w-14 whitespace-nowrap">선택</th>
+                <th class="py-3 px-2.5 w-36 whitespace-nowrap">과제번호</th>
+                <th class="py-3 px-2.5 w-28 whitespace-nowrap">연구책임자</th>
+                <th class="py-3 px-2.5 min-w-[210px] whitespace-nowrap">과제명</th>
+                <th class="py-3 px-2.5 w-32 whitespace-nowrap">참여 시작<br><span class="text-[11px] font-normal text-slate-400">(기본: 연구시작일)</span></th>
+                <th class="py-3 px-2.5 w-32 whitespace-nowrap">참여 종료<br><span class="text-[11px] font-normal text-slate-400">(기본: 연구종료일)</span></th>
+                <th class="py-3 px-2.5 w-20 text-right whitespace-nowrap">개월</th>
+                <th class="py-3 px-2.5 w-32 text-right whitespace-nowrap">월 평균급여</th>
+                <th class="py-3 px-2.5 w-32 text-right whitespace-nowrap">기적립액</th>
+                <th class="py-3 px-3 w-36 text-right bg-blue-50/70 text-blue-950">적립예정액</th>
+                <th class="py-3 px-2.5 w-24 whitespace-nowrap">담당자</th>
+                <th class="py-3 px-2 text-center w-14">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="reserve-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-slate-500">선택 과제 급여합계</div>
+            <div id="reserve-sum-pay" class="text-lg font-extrabold text-slate-900 mt-1">0원</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-slate-500">선택 과제 기적립액 합계</div>
+            <div id="reserve-sum-prior" class="text-lg font-extrabold text-slate-700 mt-1">0원</div>
+          </div>
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-blue-800">과제별 적립액 합계 (1/12 통일식)</div>
+            <div id="reserve-sum-total" class="text-xl font-extrabold text-blue-950 mt-1">0원</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2번 탭 -->
+    <section id="section-payout" class="hidden space-y-5">
+      <div class="card card-pad no-print space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="pill-yellow">지급·기적립 정산</span>
+              <span class="text-xs font-semibold text-muted">AIMS2 [퇴직금과제현황] 엑셀 호환</span>
+            </div>
+            <h2 class="card-title mt-2">퇴직금 총액 산정 및 재원 배분</h2>
+            <p class="text-sm text-muted mt-1">① 최종 3개월 평균임금과 ② 전체 평균임금을 비교해 더 큰 금액으로 퇴직금을 산정하고, <strong>기적립 과제</strong>와 <strong>당해지급 재원</strong>을 분리해 관리합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="chip-btn" onclick="resetPayoutAll()">초기화</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="pill-yellow">엑셀 붙여넣기</span>
+          <span class="text-sm font-bold text-ink">AIMS2 [퇴직금과제현황] 표를 복사(Ctrl+C) 후 붙여넣기 (Ctrl+V)</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5">
+          <div class="min-w-0 space-y-3">
+            <textarea
+              id="payout-excel-input"
+              rows="3"
+              class="dropzone font-mono"
+              placeholder="여기에 AIMS2 [퇴직금과제현황] 엑셀 표를 복사(Ctrl+C) 후 붙여넣기(Ctrl+V) 하세요.&#10;기적립액이 있는 과제는 [기적립 과제 현황]에 자동 배치되며, 전체 과제는 하단 [당해지급 재원] 드롭다운에서 언제든 선택할 수 있습니다."
+            ></textarea>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p class="text-xs text-muted">급여합계(Q열)가 0원이고 기적립액도 0원인 행은 자동 제외됩니다.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn-secondary" onclick="applyPayoutExcelPaste(true)">기존 목록에 추가</button>
+                <button type="button" class="btn-primary" onclick="applyPayoutExcelPaste(false)">엑셀 데이터 반영하기</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="guide-panel text-sm">
+            <p class="font-extrabold text-ink">2번 탭 정산 안내</p>
+            <ul class="text-xs text-muted list-none p-0 mt-2">
+              <li><strong class="text-ink">1단계:</strong> AIMS2 엑셀을 붙여넣으면 <strong>기적립 과제</strong>가 자동 분리됩니다.</li>
+              <li><strong class="text-ink">2단계:</strong> 3개월 임금총액을 입력하면 <strong>최종 3개월 평균 vs 전체 평균</strong> 중 더 큰 금액으로 퇴직금 총액이 자동 계산됩니다.</li>
+              <li><strong class="text-ink">3단계:</strong> 하단 <strong>당해지급 재원</strong>에서 추가 부담할 과제를 선택해 부족분을 배분하세요.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 퇴직금 총액 자동 계산 패널 (2가지 기준 비교) -->
+      <div class="card card-pad no-print space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="pill-soft">퇴직금 산정</span>
+            <h3 class="card-title mt-1.5">법정 퇴직금 총액 자동 계산 (2가지 기준 비교)</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
+            <span id="payout-tenure-badge" class="font-bold text-ink">재직일수: -</span>
+            <label class="inline-flex items-center gap-1.5">
+              <span>휴직 등 제외일수</span>
+              <input id="payout-exclude-days" type="number" min="0" value="0" class="input-field num-input w-20 py-1 px-2 text-xs"
+                oninput="recalcSeveranceComparison()" onchange="recalcSeveranceComparison()" />
+              <span>일</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- ① 최종 3개월 평균임금 기준 (고용노동부 4행 자동 분할) -->
+          <div id="sev-card-3m" class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-3 transition">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-extrabold text-ink">① 법정 평균임금 기준 (최종 3개월 · 고용노동부 방식)</p>
+              <span id="sev-badge-3m" class="hidden pill-yellow">적용됨</span>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold">
+                    <th class="py-2 px-2.5 text-center w-[42%]">기간</th>
+                    <th class="py-2 px-2 text-center w-[22%]">기간별일수</th>
+                    <th class="py-2 px-2.5 text-right w-[36%]">기본급 (원)</th>
+                  </tr>
+                </thead>
+                <tbody id="sev-3m-tbody" class="divide-y divide-slate-100">
+                  <!-- JS로 기본 4행 렌더링 -->
+                </tbody>
+                <tfoot>
+                  <tr class="bg-slate-50 border-t border-slate-200 font-bold text-slate-800">
+                    <td id="sev-3m-foot-days-label" class="py-2 px-2.5 text-center">합계 [ 0일 ]</td>
+                    <td id="sev-3m-foot-days" class="py-2 px-2 text-center">0일</td>
+                    <td id="sev-3m-foot-pay" class="py-2 px-2.5 text-right">0원</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200">
+              <span id="sev-daily-3m" class="text-muted">1일 평균임금: 0.00원</span>
+              <span id="sev-amt-3m" class="text-base font-extrabold text-ink">0원</span>
+            </div>
+          </div>
+
+          <!-- ② 전체 평균임금 기준 (총급여 ÷ 총 재직일수) -->
+          <div id="sev-card-all" class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-3 transition">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-extrabold text-ink">② 전체 평균임금 기준 (총급여 ÷ 재직일수)</p>
+              <span id="sev-badge-all" class="hidden pill-yellow">적용됨</span>
+            </div>
+            <div class="text-xs text-muted bg-white border border-slate-200 rounded-xl px-3 py-2.5 space-y-1">
+              <p>AIMS2 엑셀에서 불러온 <strong class="text-ink">급여합계(Q열) 총합</strong>을 실제 재직일수로 나눕니다.</p>
+              <p>불러온 급여 총합: <strong id="sev-total-q-pay" class="text-ink">0원</strong></p>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-200">
+              <span id="sev-daily-all" class="text-muted">1일 평균임금: 0원</span>
+              <span id="sev-amt-all" class="text-base font-extrabold text-ink">0원</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-indigo-50 border border-indigo-200 rounded-2xl p-4">
+          <div class="space-y-0.5">
+            <p class="text-xs font-bold text-indigo-900">최종 적용 퇴직금 총액 (직접 수정 가능)</p>
+            <p id="sev-selected-reason" class="text-[11px] text-indigo-700">①과 ② 중 더 큰 금액이 자동으로 입력됩니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="payout-total-input" type="text" inputmode="numeric" class="input-field num-input w-48 bg-white font-extrabold text-base text-indigo-950" placeholder="0"
+              oninput="payoutTotalManual = true; updatePayoutSummaryBars(); renderGulimNoticePreview();"
+              onchange="this.value = parseNum(this.value) ? fmtNum(parseNum(this.value)) : ''; payoutTotalManual = true; updatePayoutSummaryBars(); renderGulimNoticePreview();" />
+            <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="payoutTotalManual = false; recalcSeveranceComparison();">자동값 다시 적용</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 상단 표: 기적립 과제 현황 -->
+      <div class="card card-pad no-print space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="pill-soft">① 확정 재원</span>
+            <h3 class="card-title mt-1.5">기적립 과제 현황</h3>
+            <p class="text-xs text-muted mt-0.5">AIMS2 엑셀 붙여넣기 시 기적립액이 0원보다 큰 과제만 자동으로 분류됩니다.</p>
+          </div>
+          <button type="button" class="btn-secondary text-xs" onclick="addPriorReserveRow()">+ 기적립 행 추가</button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-[1080px] w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold text-xs">
+                <th class="py-3 px-2 w-36 whitespace-nowrap">과제번호</th>
+                <th class="py-3 px-2 w-24 whitespace-nowrap">연구책임자</th>
+                <th class="py-3 px-2 min-w-[180px]">과제명</th>
+                <th class="py-3 px-2 w-36 text-center whitespace-nowrap">과제기간</th>
+                <th class="py-3 px-2 w-32 text-right whitespace-nowrap" title="해당 과제 급여합계 ÷ 12 (충당했어야 하는 금액)">적립가능금액 (원)</th>
+                <th class="py-3 px-2 w-32 text-right bg-blue-50/70 text-blue-950 whitespace-nowrap">기적립액 (원)</th>
+                <th class="py-3 px-2 w-36 text-right bg-emerald-50/80 text-emerald-950 whitespace-nowrap" title="적립가능금액 - 기적립액">추가 적립가능금액 (원)</th>
+                <th class="py-3 px-2 text-center w-12">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="payout-prior-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- 중간 요약 바 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-slate-500">최종 퇴직금 총액</div>
+            <div id="payout-sum-total-sev" class="text-lg font-extrabold text-slate-900 mt-1">0원</div>
+          </div>
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-blue-800">① 기적립액 합계</div>
+            <div id="payout-sum-prior" class="text-lg font-extrabold text-blue-950 mt-1">0원</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-amber-800">② 당해지급 필요액 (총액 − 기적립)</div>
+            <div id="payout-sum-needed" class="text-xl font-extrabold text-amber-950 mt-1">0원</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 표: 당해지급액(추가 지급) 재원 -->
+      <div class="card card-pad no-print space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="pill-yellow">② 추가 재원</span>
+            <h3 class="card-title mt-1.5">당해지급액(추가 지급) 재원</h3>
+            <p class="text-xs text-muted mt-0.5">부족분을 실제로 부담할 과제를 선택하세요. 이미 기적립액이 있는 과제도 추가로 선택할 수 있습니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="payout-pick-select" class="input-field py-1.5 px-2.5 text-xs max-w-[320px] bg-white">
+              <option value="">-- 엑셀 과제에서 선택해 추가 --</option>
+            </select>
+            <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="addCurrentFromDropdown()">선택 과제 담기</button>
+            <button type="button" class="btn-primary text-xs whitespace-nowrap" onclick="addCurrentPayoutRow()">+ 직접 추가</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-[1080px] w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold text-xs">
+                <th class="py-3 px-2 w-36 whitespace-nowrap">과제번호</th>
+                <th class="py-3 px-2 w-24 whitespace-nowrap">연구책임자</th>
+                <th class="py-3 px-2 min-w-[180px]">과제명</th>
+                <th class="py-3 px-2 w-36 text-center whitespace-nowrap">과제기간</th>
+                <th class="py-3 px-2 w-28 text-right whitespace-nowrap">기적립액 (원)</th>
+                <th class="py-3 px-2 w-32 text-right bg-emerald-50/80 text-emerald-950 whitespace-nowrap" title="해당 과제에서 적립했어야 하는 금액(급여합계÷12) - 기적립액">지급가능액 (원)</th>
+                <th class="py-3 px-2 w-32 text-right bg-indigo-50/70 text-indigo-950 whitespace-nowrap">당해지급액 (원)</th>
+                <th class="py-3 px-2 text-center w-12">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="payout-current-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-indigo-800">현재 배분 합계 (당해지급액 합계)</div>
+            <div id="payout-sum-current" class="text-lg font-extrabold text-indigo-950 mt-1">0원</div>
+          </div>
+          <div id="payout-remain-box" class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs font-semibold text-slate-600">남은 배분 금액 (필요액 − 배분 합계)</div>
+            <div id="payout-sum-remain" class="text-lg font-extrabold text-slate-900 mt-1">0원</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 기안문 -->
+    <section class="card card-pad space-y-4">
+      <div class="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <span class="pill-soft">굴림체 12pt 표준</span>
+          <h2 class="card-title mt-1.5">전자결재 기안문 미리보기</h2>
+          <p class="text-xs text-slate-500">전자결재 기안문에 붙여넣기 쉽도록 굴림체(Gulim) 12pt로 작성됩니다.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span id="notice-edited-badge" class="hidden pill-yellow">직접 수정됨</span>
+          <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="resetNoticeToAuto()">최신 내역으로 다시 만들기</button>
+          <button type="button" class="btn-primary text-xs whitespace-nowrap" onclick="copyGulimNotice()">기안문 본문·표 복사</button>
+        </div>
+      </div>
+      <div id="notice-extra" class="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        
+      </div>
+      <div id="gulim-notice-container" contenteditable="true" oninput="markNoticeEdited()" class="gulim-notice-doc border border-slate-300 rounded-xl p-5 bg-white overflow-auto max-h-[450px] space-y-3 focus:outline-none focus:ring-2 focus:ring-blue-400"></div>
+    </section>
+
+    <!-- 내보내기 및 메일 -->
+    <section class="card card-pad no-print space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="card-title">산출 결과 내보내기 및 과제담당자 메일 발송</h2>
+          <p class="text-xs text-slate-500">현재 선택된 탭의 산출 내역을 클립보드로 복사하거나, 기본 메일 앱의 작성창을 엽니다.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="resetMailBodyToSummary()">최신 산출내역으로 맞추기</button>
+          <button type="button" class="btn-primary text-xs whitespace-nowrap" onclick="copyFullExport()">계산 내역 전체 복사</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+        <div class="lg:col-span-5 space-y-3">
+          <div>
+            <label for="mail-to-input" class="block text-xs font-semibold text-slate-600 mb-1">받는 사람 이메일 (과제담당자 / 연구원)</label>
+            <input id="mail-to-input" type="email" class="input-field" placeholder="예: sample@ajou.ac.kr" />
+          </div>
+          <div>
+            <label for="mail-subject-input" class="block text-xs font-semibold text-slate-600 mb-1">메일 제목</label>
+            <input id="mail-subject-input" type="text" class="input-field" placeholder="메일 제목을 입력하세요"
+              oninput="markMailFieldEdited('mail-subject-input');"
+              onchange="markMailFieldEdited('mail-subject-input');" />
+          </div>
+          <button type="button" class="btn-primary w-full flex items-center justify-center gap-2 py-2.5" onclick="sendEmailToManager()">
+            <span>담당자에게 메일 발송 (작성창 열기)</span>
+          </button>
+          <p class="text-[11px] text-slate-500">작성창이 열리지 않는 환경에서는 제목과 본문이 클립보드에 복사되므로 메일 앱에 붙여넣으면 됩니다.</p>
+        </div>
+
+        <div class="lg:col-span-7">
+          <label for="mail-body-preview" class="block text-xs font-semibold text-slate-600 mb-1">메일 본문 미리보기 (직접 수정 가능)</label>
+          <textarea id="mail-body-preview" rows="7" class="input-field font-mono text-xs"
+            oninput="markMailFieldEdited('mail-body-preview');"
+            onchange="markMailFieldEdited('mail-body-preview');"></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <script>
+    let currentTab = 'reserve';
+    let nextRowId = 100;
+    let roundMode = 'ceil1'; // 단수 처리 기본값: 1원 단위 올림
+    let pendingOcrBlob = null;
+    let ocrWorkerPromise = null;
+    let isOcrRunning = false;
+    let lastOcrRaw = '';
+
+    function newReserveRow(partial) {
+      return Object.assign({
+        id: nextRowId++, selected: true, code: '', pi: '', name: '', manager: '',
+        rStart: '', rEnd: '', pStart: '', pEnd: '', months: 1, monthlyPay: 0, totalPay: 0, priorReserve: 0
+      }, partial || {});
+    }
+
+    function defaultReserveRows() {
+      return [newReserveRow({
+        id: 1, code: 'S-2026-A0000-00001', pi: '홍길동', name: '(예시) 연구과제명을 입력하세요',
+        manager: '김담당', months: 3, monthlyPay: 5000000, totalPay: 15000000, priorReserve: 0
+      })];
+    }
+
+    function defaultPayoutRows() {
+      return [{
+        id: 1, code: 'S-2026-A0000-00001', pi: '홍길동', name: '(예시) 연구과제명을 입력하세요',
+        totalPay: 10000000, basisAmount: 10000000, priorReserve: 4000000
+      }];
+    }
+
+    let reserveRows = defaultReserveRows();
+    let payoutRows = defaultPayoutRows();
+
+    let nextPersonId = 2;
+    let activePersonId = 1;
+    let isNoticeEdited = false;
+
+    function newPersonObj(partial) {
+      return Object.assign({
+        id: nextPersonId++,
+        name: '', empId: '', rank: '', dept: '', start: '', end: '',
+        reserveRows: [],
+        payoutRows: []
+      }, partial || {});
+    }
+
+    let people = [{
+      id: 1,
+      name: '', empId: '', rank: '', dept: '', start: '', end: '',
+      reserveRows: reserveRows,
+      payoutRows: payoutRows
+    }];
+
+    function getActivePerson() {
+      return people.find((p) => p.id === activePersonId) || people[0];
+    }
+
+    function saveCurrentPersonState() {
+      const p = getActivePerson();
+      if (!p) return;
+      p.name = (document.getElementById('emp-name')?.value || '').trim();
+      p.empId = (document.getElementById('emp-id')?.value || '').trim();
+      p.rank = (document.getElementById('emp-rank')?.value || '').trim();
+      p.dept = (document.getElementById('emp-dept')?.value || '').trim();
+      p.start = (document.getElementById('emp-start')?.value || '').trim();
+      p.end = (document.getElementById('emp-end')?.value || '').trim();
+      p.reserveRows = reserveRows;
+      p.payoutRows = payoutRows;
+    }
+
+    function loadPersonToUI(p) {
+      if (!p) return;
+      setVal('emp-name', p.name || '');
+      setVal('emp-id', p.empId || '');
+      setVal('emp-rank', p.rank || '');
+      setVal('emp-dept', p.dept || '');
+      setVal('emp-start', p.start || '');
+      setVal('emp-end', p.end || '');
+      reserveRows = p.reserveRows;
+      payoutRows = p.payoutRows;
+      clearOcrPreview(false);
+      updateTenureSummary();
+      renderReserve();
+      renderPayout();
+      renderPersonTabs();
+    }
+
+    function renderPersonTabs() {
+      const wrap = document.getElementById('person-tabs');
+      if (!wrap) return;
+      wrap.innerHTML = people.map((p, idx) => {
+        const isActive = p.id === activePersonId;
+        const label = p.name ? p.name : `연구원 ${idx + 1}`;
+        const delBtn = people.length > 1
+          ? `<button type="button" class="ml-1.5 opacity-70 hover:opacity-100 font-bold" title="이 연구원 삭제" onclick="event.stopPropagation(); removePerson(${p.id})">×</button>`
+          : '';
+        return `<button type="button" onclick="switchPerson(${p.id})"
+          class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${isActive ? 'bg-[#16288a] text-white shadow-sm' : 'bg-[#eef2fb] text-[#16288a] hover:bg-[#e1e8f8]'}">
+          ${escapeHtml(label)}${delBtn}
+        </button>`;
+      }).join('');
+    }
+
+    function addPerson() {
+      saveCurrentPersonState();
+      const currentDept = getActivePerson()?.dept || '';
+      const newP = newPersonObj({ dept: currentDept, reserveRows: [newReserveRow()], payoutRows: [] });
+      people.push(newP);
+      activePersonId = newP.id;
+      loadPersonToUI(newP);
+      syncAllOutputs(false);
+      showToast(`연구원 ${people.length} 탭을 추가했습니다.`);
+    }
+
+    function switchPerson(id) {
+      if (id === activePersonId) return;
+      saveCurrentPersonState();
+      const target = people.find((p) => p.id === id);
+      if (!target) return;
+      activePersonId = id;
+      loadPersonToUI(target);
+      syncAllOutputs(false);
+    }
+
+    function removePerson(id) {
+      if (people.length <= 1) {
+        showToast('최소 1명의 연구원은 유지되어야 합니다.');
+        return;
+      }
+      saveCurrentPersonState();
+      people = people.filter((p) => p.id !== id);
+      if (activePersonId === id) {
+        activePersonId = people[0].id;
+      }
+      loadPersonToUI(getActivePerson());
+      syncAllOutputs(false);
+      showToast('선택한 연구원을 삭제했습니다.');
+    }
+
+    function markNoticeEdited() {
+      isNoticeEdited = true;
+      document.getElementById('notice-edited-badge')?.classList.remove('hidden');
+    }
+
+    function resetNoticeToAuto() {
+      isNoticeEdited = false;
+      document.getElementById('notice-edited-badge')?.classList.add('hidden');
+      renderGulimNoticePreview(true);
+      showToast('최신 입력 내역으로 기안문을 다시 만들었습니다.');
+    }
+
+    /* ===================== 공통 유틸 ===================== */
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+    }
+
+    function parseNum(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const cleaned = String(val ?? '').replace(/[^0-9.-]/g, '');
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    const ROUND_MODES = ['ceil10', 'ceil1'];
+
+    // 단수 처리: 올림 (10원 단위 / 1원 단위)
+    function applyRound(x) {
+      const v = Math.round((Number(x) || 0) * 1e6) / 1e6; // 부동소수점 오차 제거
+      const unit = roundMode === 'ceil10' ? 10 : 1;
+      return Math.ceil(v / unit - 1e-9) * unit;
+    }
+
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString('ko-KR');
+    }
+
+    function formatWon(num) {
+      return fmtNum(num) + '원';
+    }
+
+    function formatMonths(val) {
+      const n = Math.round((Number(val) || 0) * 10) / 10;
+      return `${n}개월`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function copyTextToClipboard(text, successMessage) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(successMessage || '복사되었습니다.'),
+            () => fallbackCopy(text, successMessage)
+          );
+        } else {
+          fallbackCopy(text, successMessage);
+        }
+      } catch (e) {
+        fallbackCopy(text, successMessage);
+      }
+    }
+
+    function fallbackCopy(text, successMessage) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMessage || '복사되었습니다.');
+      } catch (err) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    function setVal(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.value = value;
+    }
+
+    /* ===================== OCR (캡처 이미지 → 인적사항) ===================== */
+    function triggerOcrFilePicker() {
+      const fileInput = document.getElementById('ocr-file-input');
+      if (fileInput) {
+        fileInput.value = '';
+        fileInput.click();
+      }
+    }
+
+    function handleOcrFileSelect(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('이미지 파일(PNG, JPG 등)을 선택해 주세요.');
+        return;
+      }
+      processCaptureImageBlob(file);
+    }
+
+    function handleGlobalPaste(event) {
+      const cd = event?.clipboardData;
+      if (!cd) return;
+
+      // 엑셀 셀을 복사하면 텍스트와 함께 화면 이미지도 클립보드에 들어옵니다.
+      // 텍스트가 함께 있으면 표 붙여넣기로 보고 OCR은 실행하지 않습니다.
+      const types = Array.from(cd.types || []);
+      if (types.includes('text/plain') || types.includes('text/html')) return;
+
+      const items = cd.items;
+      if (!items || items.length === 0) return;
+
+      let imageItem = null;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith('image/')) {
+          imageItem = items[i];
+          break;
+        }
+      }
+      if (!imageItem) return;
+
+      const blob = imageItem.getAsFile();
+      if (!blob) return;
+
+      const activeTag = document.activeElement?.tagName?.toLowerCase();
+      if (activeTag !== 'textarea' && activeTag !== 'input') {
+        event.preventDefault();
+      }
+      processCaptureImageBlob(blob);
+    }
+
+    function setOcrStatus(message, snippet) {
+      const statusEl = document.getElementById('ocr-status-text');
+      const snippetEl = document.getElementById('ocr-raw-snippet');
+      if (statusEl && message) statusEl.textContent = message;
+      if (snippetEl && typeof snippet === 'string') snippetEl.textContent = snippet;
+    }
+
+    const OCR_DEFAULT_STATUS = '여기를 클릭하거나 화면 아무 곳에서 캡처 이미지(Win+Shift+S / Alt+PrtSc)를 Ctrl+V로 붙여넣으세요.';
+    const OCR_DEFAULT_SNIPPET = '연구자 성명·사번·신분·소속·임용기간을 자동 인식해 채워 넣으며, 입력 후 각 칸에서 바로 수정할 수 있습니다.';
+
+    function updateOcrRunButton() {
+      const btn = document.getElementById('ocr-run-btn');
+      if (!btn) return;
+      btn.disabled = !pendingOcrBlob || isOcrRunning;
+      btn.textContent = isOcrRunning ? '인식 중...' : '캡처 값 자동 채우기';
+    }
+
+    function rerunOcr() {
+      if (!pendingOcrBlob) {
+        showToast('먼저 캡처 이미지를 붙여넣어 주세요.');
+        return;
+      }
+      processCaptureImageBlob(pendingOcrBlob);
+    }
+
+    function clearOcrPreview(silent) {
+      const imgEl = document.getElementById('ocr-preview-img');
+      if (imgEl && imgEl.src && imgEl.src.startsWith('blob:')) {
+        try { URL.revokeObjectURL(imgEl.src); } catch (e) {}
+      }
+      if (imgEl) {
+        imgEl.removeAttribute('src');
+        imgEl.classList.add('hidden');
+      }
+      document.getElementById('ocr-placeholder')?.classList.remove('hidden');
+      document.getElementById('ocr-copy-btn')?.classList.add('hidden');
+      lastOcrRaw = '';
+      pendingOcrBlob = null;
+      updateOcrRunButton();
+      if (!silent) setOcrStatus(OCR_DEFAULT_STATUS, OCR_DEFAULT_SNIPPET);
+    }
+
+    // 정밀 한글 학습 데이터(받지 못하면 기본 데이터로 자동 전환)
+    const OCR_LANG_PATH_BEST = 'https://tessdata.projectnaptha.com/4.0.0_best';
+
+    // 작은 조회 바 캡처의 인식률을 높이기 위한 전처리: 확대 + 흑백 + 대비 + 흰 여백
+    async function prepareImageForOcr(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const scale = Math.min(4, Math.max(1.5, 3000 / img.width));
+              const pad = 24;
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(img.width * scale)) + pad * 2;
+              canvas.height = Math.max(1, Math.round(img.height * scale)) + pad * 2;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) { resolve(reader.result); return; }
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.filter = 'grayscale(100%) contrast(100%) brightness(100%)';
+              ctx.drawImage(img, pad, pad, canvas.width - pad * 2, canvas.height - pad * 2);
+              resolve(canvas.toDataURL('image/png'));
+            } catch (err) {
+              resolve(reader.result);
+            }
+          };
+          img.onerror = () => reject(new Error('이미지 로드 실패'));
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error('파일 읽기 실패'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function getKorOcrWorker() {
+      if (typeof Tesseract === 'undefined' || typeof Tesseract.createWorker !== 'function') {
+        throw new Error('OCR 엔진(Tesseract.js)을 불러오지 못했습니다.');
+      }
+      if (!ocrWorkerPromise) {
+        const logger = (m) => {
+          if (!m || !isOcrRunning) return;
+          if (m.status === 'loading tesseract core' || m.status === 'initializing tesseract') {
+            setOcrStatus('OCR 엔진을 준비하는 중입니다...', '한글(kor) 인식 모듈 초기화 중');
+          } else if (m.status === 'loading language traineddata') {
+            const pct = typeof m.progress === 'number' ? ` ${Math.round(m.progress * 100)}%` : '';
+            setOcrStatus(`한글 인식 데이터를 불러오는 중입니다...${pct}`, '첫 실행 시 언어 데이터를 내려받은 뒤 브라우저에 캐시됩니다.');
+          }
+        };
+        ocrWorkerPromise = (async () => {
+          try {
+            return await Tesseract.createWorker('kor+eng', 1, { langPath: OCR_LANG_PATH_BEST, logger });
+          } catch (e) {
+            console.warn('정밀 한글 데이터를 불러오지 못해 기본 데이터로 진행합니다.', e);
+            return await Tesseract.createWorker('kor+eng', 1, { logger });
+          }
+        })().catch((err) => {
+          ocrWorkerPromise = null;
+          throw err;
+        });
+      }
+      return ocrWorkerPromise;
+    }
+
+    function normalizeEightDigitDate(raw8) {
+      const digits = String(raw8 ?? '').replace(/[^0-9]/g, '');
+      if (!/^\d{8}$/.test(digits)) return '';
+      const y = Number(digits.slice(0, 4));
+      const m = Number(digits.slice(4, 6));
+      const d = Number(digits.slice(6, 8));
+      if (y < 1970 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+      const check = new Date(Date.UTC(y, m - 1, d));
+      if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return '';
+      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    }
+
+    const OCR_BLOCKED_WORDS = [
+      '신분구분', '임용상태', '소속', '임용기간', '조회', '기간', '임용', '연구자', '연구소',
+      '화면인쇄', '메모', '도움말', '즐겨찾기', '연구원', '서비스요청'
+    ];
+
+    // '신분구분' 뒤 문구에서 신분을 고릅니다. 뒤에 붙은 '임용상태 임용' 같은 글자는 버리고 알려진 신분에 맞춥니다.
+    function pickRankFromText(text) {
+      const tokens = String(text || '').split(/\s+/).filter(Boolean);
+      for (let k = Math.min(3, tokens.length); k >= 1; k--) {
+        const res = fuzzyPick(tokens.slice(0, k).join(''), KNOWN_RANKS);
+        if (KNOWN_RANKS.includes(res.value)) return res.value;
+      }
+      return tokens[0] || '';
+    }
+
+    function parseAimPersonInfoFromOcr(rawText) {
+      const cleanedText = String(rawText ?? '')
+        .replace(/[|]/g, ' ')
+        .replace(/[“”"]/g, ' ')
+        .replace(/\r/g, '\n');
+      const singleLine = cleanedText.replace(/\s+/g, ' ').trim();
+      const result = { dept: '', rank: '', name: '', id: '', start: '', end: '' };
+      const isBlocked = (w) => OCR_BLOCKED_WORDS.includes(w);
+
+      // 사번: '임용기간' 앞쪽 영역의 8~10자리 숫자 중 날짜가 아닌 값
+      const beforePeriod = singleLine.split(/임용\s*기\s*간/)[0] || singleLine;
+      const numCandidates = beforePeriod.match(/\b\d{8,10}\b/g) || [];
+      for (const cand of numCandidates) {
+        if (!normalizeEightDigitDate(cand)) { result.id = cand; break; }
+      }
+      if (!result.id && numCandidates.length > 0) result.id = numCandidates[0];
+      const idIdx = result.id ? singleLine.indexOf(result.id) : -1;
+
+      // 성명: '연구자' 라벨 뒤 (한글 2~4자 또는 영문/공백 조합)
+      const labelMatch = singleLine.match(/[연면][구귀]\s*자\s*[:\-]?\s*([가-힣]{2,4}|[A-Za-z][A-Za-z\s]{1,30}?)(?=\s*(?:\d{8,10}|신분|[^가-힣A-Za-z\s]|$))/);
+      if (labelMatch) {
+        const cand = labelMatch[1].trim();
+        if (cand && !isBlocked(cand.replace(/\s+/g, ''))) result.name = cand;
+      }
+      if (!result.name && idIdx > 0) {
+        // 사번 앞쪽 영역에서 '연구자' 라벨이 있다면 그 사이 문자열을 사용
+        const beforeId = singleLine.slice(0, idIdx).replace(/[^가-힣A-Za-z\s]/g, ' ').trim();
+        const engMatch = beforeId.match(/([A-Z][A-Za-z\s]{2,})$/);
+        if (engMatch) {
+          result.name = engMatch[1].trim();
+        } else {
+          const toks = beforeId.match(/[가-힣]{2,4}/g) || [];
+          for (let i = toks.length - 1; i >= 0; i--) {
+            if (!isBlocked(toks[i])) { result.name = toks[i]; break; }
+          }
+        }
+      }
+
+      // 신분: '신분구분' 뒤 문구에서 알려진 신분에 맞춰 선택. 라벨을 못 찾으면 사번 뒤 글자 중 신분과 비슷한 것
+      const rankMatch = singleLine.match(/신분\s*구\s*분\s*[:\-]?\s*([가-힣A-Za-z0-9·\s]{1,24}?)(?=\s*(?:임용\s*상\s*태|소\s*속|임용\s*기\s*간|$))/);
+      if (rankMatch && rankMatch[1]) result.rank = pickRankFromText(rankMatch[1]);
+      if (!result.rank) {
+        const after = singleLine.slice(Math.max(idIdx, 0)).split(/\s+/);
+        for (const t of after) {
+          const res = fuzzyPick(t, KNOWN_RANKS);
+          if (KNOWN_RANKS.includes(res.value)) { result.rank = res.value; break; }
+        }
+      }
+
+      // 소속: '소속' 라벨 뒤 ~ '임용기간' 앞. 앞뒤에 붙은 밑줄·기호 제거
+      const deptMatch = singleLine.match(/(?:^|\s)소\s*속\s*[:\-]?\s*([가-힣A-Za-z0-9·()_\-\s]{2,40}?)(?=\s*(?:임용\s*기\s*간|조\s*회|$))/);
+      if (deptMatch && deptMatch[1]) {
+        let val = deptMatch[1].replace(/\s+/g, ' ').trim();
+        val = val.replace(/^[^가-힣A-Za-z0-9(]+/, '').replace(/[\s_\-]+$/, '').replace(/^임용\s+/, '').trim();
+        if (val && !isBlocked(val.replace(/\s+/g, ''))) result.dept = val;
+      }
+
+      // 임용기간: '임용기간' 뒤의 8자리 날짜 두 개 (상단의 빈 조회기간은 제외)
+      const periodSectionMatch = singleLine.match(/임용\s*기\s*간([\s\S]*)$/);
+      const periodTargetText = periodSectionMatch ? periodSectionMatch[1] : singleLine;
+      const rawDateTokens = [];
+      const eightDigitMatches = periodTargetText.match(/(?<!\d)\d{8}(?!\d)/g) || [];
+      for (const d8 of eightDigitMatches) {
+        const formatted = normalizeEightDigitDate(d8);
+        if (formatted) rawDateTokens.push(formatted);
+      }
+      if (rawDateTokens.length < 2) {
+        const dottedOrDashed = periodTargetText.match(/\b(19|20)\d{2}[.\-/](0[1-9]|1[0-2])[.\-/](0[1-9]|[12]\d|3[01])\b/g) || [];
+        for (const dt of dottedOrDashed) {
+          const normalized = dt.replace(/[./]/g, '-');
+          if (!rawDateTokens.includes(normalized)) rawDateTokens.push(normalized);
+        }
+      }
+      if (rawDateTokens.length >= 1) result.start = rawDateTokens[0];
+      if (rawDateTokens.length >= 2) result.end = rawDateTokens[1];
+
+      return { parsed: result, cleanedSingleLine: singleLine };
+    }
+
+    // ---- 인식 결과 보정: 글자가 한두 개 틀리게 읽힌 값을 알려진 값에 맞춥니다 (예: 면구원 → 연구원)
+    const KNOWN_RANKS = [
+      '연구원', '책임연구원', '선임연구원', '전임연구원', '전문연구원', '박사후연구원', '학생연구원', '연수연구원',
+      '연구교수', '연구조교수', '연구부교수', '연구보조원', '연구조교', '연구전문위원',
+      '행정원', '행정직원', '계약직원', '석사과정', '박사과정', '석박사통합과정'
+    ];
+
+    function editDistance(a, b) {
+      const m = a.length;
+      const n = b.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => [i].concat(new Array(n).fill(0)));
+      for (let j = 1; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+      }
+      return dp[m][n];
+    }
+
+    // candidates 중 가장 가까운 값으로 보정. 3글자 미만이거나 차이가 크면 원문 유지
+    function fuzzyPick(value, candidates) {
+      const raw = String(value ?? '').trim();
+      const v = raw.replace(/\s+/g, '');
+      if (v.length < 3) return { value: raw, changed: false };
+      if (candidates.includes(v)) return { value: v, changed: v !== raw, from: raw };
+      const limit = v.length >= 6 ? 2 : 1;
+      let best = null;
+      let bestD = 99;
+      for (const c of candidates) {
+        const d = editDistance(v, c);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (best && bestD <= limit) return { value: best, changed: true, from: raw };
+      return { value: raw, changed: false };
+    }
+
+    function copyOcrRaw() {
+      if (!lastOcrRaw) { showToast('복사할 인식 원문이 없습니다.'); return; }
+      copyTextToClipboard(lastOcrRaw, '인식 원문을 복사했습니다.');
+    }
+
+    async function processCaptureImageBlob(blob) {
+      if (isOcrRunning) {
+        showToast('이미 캡처 이미지를 인식 중입니다. 잠시만 기다려 주세요.');
+        return;
+      }
+
+      isOcrRunning = true;
+      pendingOcrBlob = blob;
+      updateOcrRunButton();
+      const imgEl = document.getElementById('ocr-preview-img');
+
+      if (imgEl) {
+        if (imgEl.src && imgEl.src.startsWith('blob:')) {
+          try { URL.revokeObjectURL(imgEl.src); } catch (e) {}
+        }
+        imgEl.src = URL.createObjectURL(blob);
+        imgEl.classList.remove('hidden');
+        document.getElementById('ocr-placeholder')?.classList.add('hidden');
+      }
+
+      setOcrStatus('캡처 이미지를 전처리하고 한글 OCR을 실행하는 중입니다...', '외부 서버 전송 없이 브라우저에서 직접 인식 중');
+
+      try {
+        const preparedDataUrl = await prepareImageForOcr(blob);
+        const worker = await getKorOcrWorker();
+
+        // 인식 방식(블록 / 한 줄)을 바꿔 두 번 읽고, 더 많은 항목을 채운 결과를 사용
+        let best = null;
+        const passes = [{ psm: '6', label: '블록' }, { psm: '7', label: '한 줄' }];
+        for (let i = 0; i < passes.length; i++) {
+          setOcrStatus(`캡처 화면의 인적사항을 인식하는 중입니다... (${i + 1}/${passes.length})`, `${passes[i].label} 방식으로 분석 중`);
+          await worker.setParameters({ tessedit_pageseg_mode: passes[i].psm, preserve_interword_spaces: '1' });
+          const { data } = await worker.recognize(preparedDataUrl);
+          const text = data?.text || '';
+          const info = parseAimPersonInfoFromOcr(text);
+          const score = Object.values(info.parsed).filter(Boolean).length;
+          if (!best || score > best.score || (score === best.score && text.length > best.len)) {
+            best = { ...info, score, len: text.length };
+          }
+        }
+
+        const parsed = best.parsed;
+        const cleanedSingleLine = best.cleanedSingleLine;
+
+        // 알려진 신분 목록에 가까우면 보정 (예: 면구원 → 연구원)
+        const fixes = [];
+        const rankFix = fuzzyPick(parsed.rank, KNOWN_RANKS);
+        if (parsed.rank && rankFix.changed) { fixes.push(`${rankFix.from} → ${rankFix.value}`); parsed.rank = rankFix.value; }
+
+        // 소속명 자주 발생하는 ㅇ↔ㅁ 오인식 보정 (예: 면구소 → 연구소, 바미오 → 바이오)
+        if (parsed.dept) {
+          const origDept = parsed.dept;
+          parsed.dept = parsed.dept
+            .replace(/면구소/g, '연구소')
+            .replace(/면구단/g, '연구단')
+            .replace(/면구센터/g, '연구센터')
+            .replace(/바미오/g, '바이오')
+            .replace(/융합면구/g, '융합연구');
+          if (parsed.dept !== origDept) fixes.push(`${origDept} → ${parsed.dept}`);
+        }
+
+        // 인식된 값이 있는 칸만 덮어씁니다 (인식 실패로 기존 입력이 지워지지 않도록)
+        const map = { dept: 'emp-dept', rank: 'emp-rank', name: 'emp-name', id: 'emp-id', start: 'emp-start', end: 'emp-end' };
+        let filledCount = 0;
+        Object.keys(map).forEach((k) => {
+          if (parsed[k]) {
+            setVal(map[k], parsed[k]);
+            filledCount++;
+          }
+        });
+
+        updateTenureSummary();
+        syncAllOutputs(false);
+
+        lastOcrRaw = cleanedSingleLine || '';
+        document.getElementById('ocr-copy-btn')?.classList.remove('hidden');
+
+        setOcrStatus(
+          `인식 완료 (${filledCount}/6개 항목 반영됨${fixes.length ? ' · 자동 보정: ' + fixes.join(', ') : ''}) — 입력칸에서 바로 수정할 수 있습니다.`,
+          cleanedSingleLine ? `인식 원문: ${cleanedSingleLine}` : '인식된 텍스트가 비어 있습니다. 화면을 확대해 다시 캡처해 보세요.'
+        );
+        showToast(
+          filledCount > 0
+            ? `인적사항 ${filledCount}개 항목을 자동 입력했습니다. 값이 맞는지 확인해 주세요.`
+            : '글자를 명확히 인식하지 못했습니다. 입력칸에 직접 입력하거나 다시 캡처해 주세요.'
+        );
+      } catch (err) {
+        console.error('OCR error:', err);
+        setOcrStatus(
+          'OCR을 실행하지 못했습니다. 이 환경에서는 OCR 엔진이나 한글 언어 데이터를 불러오지 못할 수 있습니다. 직접 입력하거나, 다운로드한 HTML 파일을 브라우저에서 열어 시도해 주세요.',
+          err?.message || 'Tesseract.js 실행 오류'
+        );
+        showToast('캡처 인식에 실패했습니다. 직접 입력해 주세요.');
+      } finally {
+        isOcrRunning = false;
+        updateOcrRunButton();
+      }
+    }
+
+    /* ===================== 대상자 정보 ===================== */
+    function handlePersonInput(shouldUpdateTenure) {
+      saveCurrentPersonState();
+      renderPersonTabs();
+      if (shouldUpdateTenure) updateTenureSummary();
+      syncAllOutputs(false);
+    }
+
+    function resetPersonInfo() {
+      ['emp-dept', 'emp-rank', 'emp-name', 'emp-id', 'emp-start', 'emp-end', 'notice-docno', 'notice-ref', 'notice-first'].forEach((id) => setVal(id, ''));
+      clearOcrPreview(false);
+      updateTenureSummary();
+      syncAllOutputs(false);
+      showToast('대상 연구원 기본정보를 초기화했습니다.');
+    }
+
+    function updateTenureSummary() {
+      const box = document.getElementById('tenure-summary');
+      const sVal = document.getElementById('emp-start')?.value;
+      const eVal = document.getElementById('emp-end')?.value;
+      if (!box) return;
+      if (!sVal || !eVal) {
+        box.textContent = '임용기간을 입력하면 재직 일수·개월 수가 자동으로 계산됩니다.';
+        return;
+      }
+      const sDate = new Date(sVal + 'T00:00:00');
+      const eDate = new Date(eVal + 'T00:00:00');
+      if (isNaN(sDate.getTime()) || isNaN(eDate.getTime()) || eDate < sDate) {
+        box.textContent = '임용 종료일이 시작일보다 빠릅니다. 날짜를 확인해 주세요.';
+        return;
+      }
+      const days = Math.floor((eDate - sDate) / (1000 * 60 * 60 * 24)) + 1;
+      const approxMonths = (days / 30.4375).toFixed(1);
+      box.textContent = `임용기간: ${sVal} ~ ${eVal} (총 ${days}일, 약 ${approxMonths}개월)`;
+    }
+
+    /* ===================== 엑셀 붙여넣기 파서 ===================== */
+    // 탭 구분 텍스트를 행/셀로 분해합니다.
+    // 따옴표는 셀이 따옴표로 "시작할 때"만 인용 시작으로 취급하므로
+    // 셀 중간의 12" 같은 글자가 이후 행을 삼키지 않습니다. (엑셀은 셀 안의 " 를 "" 로 복사)
+    function parseDelimitedText(rawText) {
+      const rows = [];
+      let currentRow = [];
+      let currentCell = '';
+      let inQuotes = false;
+      const text = String(rawText ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+      const endRow = () => {
+        currentRow.push(currentCell.trim());
+        if (currentRow.some((c) => c !== '')) rows.push(currentRow);
+        currentRow = [];
+        currentCell = '';
+      };
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { currentCell += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            currentCell += ch;
+          }
+        } else if (ch === '"' && currentCell === '') {
+          inQuotes = true;
+        } else if (ch === '\t') {
+          currentRow.push(currentCell.trim());
+          currentCell = '';
+        } else if (ch === '\n') {
+          endRow();
+        } else {
+          currentCell += ch;
+        }
+      }
+      if (currentCell !== '' || currentRow.length > 0) endRow();
+      return rows;
+    }
+
+    const CODE_RE = /^[A-Za-z]-\d{4}-[A-Za-z0-9]+-\d+$/;
+    const DATE_RE = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/;
+    const normCell = (s) => String(s ?? '').replace(/\s+/g, '');
+
+    // 과제번호 열을 0으로 봤을 때 각 항목의 상대 위치 (AIMS2 [퇴직금과제현황] 열 구조)
+    const AIMS_LAYOUT = { code: 0, name: 1, pi: 4, start: 5, end: 6, manager: 9, reserve: 10, months: 14, total: 15 };
+    // 헤더가 함께 복사되었을 때 쓰는 이름 (공백·줄바꿈 제거 후 비교)
+    const AIMS_HEADER_NAMES = {
+      code: ['연구과제번호', '과제번호'],
+      name: ['연구과제명', '과제명'],
+      pi: ['연구책임자'],
+      start: ['연구시작일'],
+      end: ['연구종료일'],
+      manager: ['과제담당자', '담당자'],
+      reserve: ['적립액'], // 기적립액으로 사용하는 열 (L열)
+      months: ['지급월수'],
+      total: ['인건비지급(예정)합계', '인건비지급합계']
+    };
+
+    function normDate(s) {
+      const m = String(s ?? '').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+    }
+
+    function hasDatePair(cols) {
+      return cols.findIndex((c, i) => DATE_RE.test(c) && DATE_RE.test(cols[i + 1] || '')) >= 0;
+    }
+
+    function isAimsLayout(rows) {
+      return rows.some((cols) => {
+        const normed = cols.map(normCell);
+        return normed.includes('연구과제번호') || hasDatePair(cols) || cols.some((c) => CODE_RE.test(c.trim()) && cols.length >= 12);
+      });
+    }
+
+    function parseAimsReserveRows(rawText, opts) {
+      const assignIds = !(opts && opts.assignIds === false);
+      const rows = parseDelimitedText(rawText);
+      const results = [];
+      let skipped = 0;
+      let headerMap = null;
+
+      for (const cols of rows) {
+        const normed = cols.map(normCell);
+        const firstFilled = normed.find((c) => c) || '';
+
+        // 합계 행 제외
+        if (/^(합계|총합계|소계)/.test(firstFilled)) continue;
+
+        // 헤더 행: 열 위치를 이름으로 기억하고 건너뜀
+        if (normed.includes('연구과제번호') || normed.includes('과제번호') || normed.includes('연구과제명')) {
+          headerMap = {};
+          for (const [key, names] of Object.entries(AIMS_HEADER_NAMES)) {
+            const idx = normed.findIndex((c) => names.includes(c));
+            if (idx >= 0) headerMap[key] = idx;
+          }
+          continue;
+        }
+
+        // 기준점: ① 과제번호 모양 → ② 연속된 날짜 2칸(연구시작일·종료일)
+        let base = null;
+        const codeAt = cols.findIndex((c) => CODE_RE.test(c.trim()));
+        if (codeAt >= 0) {
+          base = codeAt;
+        } else {
+          const d = cols.findIndex((c, i) => DATE_RE.test(c) && DATE_RE.test(cols[i + 1] || ''));
+          if (d >= 0) base = d - AIMS_LAYOUT.start; // 음수이면 앞쪽 열이 복사 범위에서 빠진 것
+        }
+        if (base === null && !headerMap) { skipped++; continue; }
+
+        const pick = (key) => {
+          let i;
+          if (headerMap) i = headerMap[key] !== undefined ? headerMap[key] : -1;
+          else i = base + AIMS_LAYOUT[key];
+          return i >= 0 && i < cols.length ? cols[i] : '';
+        };
+
+        const code = pick('code').replace(/\s+/g, ' ').trim();
+        const name = pick('name').replace(/\s+/g, ' ').trim();
+        const pi = pick('pi').replace(/\s+/g, ' ').trim();
+        if (!code && !name && !pi && !pick('total')) { skipped++; continue; }
+
+        const months = parseNum(pick('months')); // 읽지 못하면 1로 바꾸지 않고 0으로 두어 경고 표시
+        const rStart = normDate(pick('start'));
+        const rEnd = normDate(pick('end'));
+        const totalPay = parseNum(pick('total'));
+
+        results.push({
+          id: assignIds ? nextRowId++ : 0,
+          selected: true,
+          code,
+          pi,
+          name,
+          manager: pick('manager').replace(/\s+/g, ' ').trim(),
+          rStart,
+          rEnd,
+          pStart: rStart, // 참여기간은 연구기간을 기본값으로 두고, 중간 참여이면 사용자가 확인·수정
+          pEnd: rEnd,
+          months,
+          monthlyPay: months > 0 ? totalPay / months : 0,
+          totalPay,
+          priorReserve: parseNum(pick('reserve'))
+        });
+      }
+
+      results.skipped = skipped;
+      return results;
+    }
+
+    function applyExcelPaste(appendMode) {
+      const raw = document.getElementById('excel-paste-input')?.value || '';
+      if (!raw.trim()) {
+        showToast('붙여넣을 엑셀 데이터를 먼저 입력해 주세요.');
+        return;
+      }
+      const parsed = parseAimsReserveRows(raw);
+      if (parsed.length === 0) {
+        showToast('유효한 과제 행을 찾지 못했습니다. 과제번호나 연구시작일·종료일이 포함된 범위를 복사해 주세요.');
+        return;
+      }
+      reserveRows = appendMode ? reserveRows.concat(parsed.map((r) => newReserveRow(r))) : parsed.map((r) => newReserveRow(r));
+      renderReserve();
+      showToast(`${parsed.length}개 과제를 반영했습니다.` + (parsed.skipped ? ` (인식하지 못한 ${parsed.skipped}행 제외)` : ''));
+    }
+
+    /* ===================== 적립액 계산 / 표 ===================== */
+    function calcSingleReserve(row) {
+      const months = Number(row.months) || 0;
+      const monthlyPay = Number(row.monthlyPay) || 0;
+      return applyRound((monthlyPay * months) / 12);
+    }
+
+    function changeRoundMode(mode) {
+      if (!ROUND_MODES.includes(mode)) return;
+      roundMode = mode;
+      reserveRows.forEach((r) => {
+        const cell = document.getElementById(`reserve-amt-${r.id}`);
+        if (cell) cell.textContent = formatWon(calcSingleReserve(r));
+      });
+      recalculateAll();
+    }
+
+    function reserveRowClass(row) {
+      return (row.selected ? 'bg-white' : 'bg-slate-50/60 opacity-75') + (Number(row.months) <= 0 ? ' row-warn' : '');
+    }
+
+    function renderReserve() {
+      const tbody = document.getElementById('reserve-tbody');
+      if (!tbody) return;
+      setVal('round-mode', roundMode);
+
+      if (reserveRows.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="12" class="py-8 text-center text-slate-400 text-sm">
+            과제 행이 없습니다. 위에서 엑셀을 붙여넣거나 <strong>+ 과제 행 추가</strong> 버튼을 눌러 주세요.
+          </td></tr>`;
+        recalculateAll();
+        return;
+      }
+
+      const textCell = (id, field, value, placeholder, extra) => `
+        <td class="py-2.5 px-2">
+          <input type="text" class="input-field py-1.5 px-2 text-xs ${extra || ''}" value="${escapeHtml(value)}" placeholder="${placeholder}"
+            oninput="onReserveInput(${id}, '${field}', this.value)" onchange="onReserveInput(${id}, '${field}', this.value)" />
+        </td>`;
+
+      tbody.innerHTML = reserveRows
+        .map((row) => `
+          <tr id="reserve-row-${row.id}" class="${reserveRowClass(row)} hover:bg-blue-50/30 transition">
+            <td class="py-2.5 px-2.5 text-center">
+              <input type="checkbox" ${row.selected ? 'checked' : ''} class="w-4 h-4 rounded accent-[#003876] cursor-pointer"
+                aria-label="과제 선택" onchange="toggleReserveRowSelection(${row.id}, this.checked)" />
+            </td>
+            ${textCell(row.id, 'code', row.code, 'S-2026-...', 'font-medium')}
+            ${textCell(row.id, 'pi', row.pi, '연구책임자')}
+            ${textCell(row.id, 'name', row.name, '과제명')}
+            <td class="py-2.5 px-2">
+              <input id="pstart-${row.id}" type="date" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.pStart)}"
+                oninput="onReserveInput(${row.id}, 'pStart', this.value)" onchange="onReserveInput(${row.id}, 'pStart', this.value)" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input id="pend-${row.id}" type="date" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.pEnd)}"
+                oninput="onReserveInput(${row.id}, 'pEnd', this.value)" onchange="onReserveInput(${row.id}, 'pEnd', this.value)" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input type="number" step="0.5" min="0" class="input-field num-input py-1.5 px-2 text-xs" value="${row.months}"
+                oninput="onReserveInput(${row.id}, 'months', this.value)" onchange="onReserveInput(${row.id}, 'months', this.value)" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input id="rm-${row.id}" type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs" value="${fmtNum(row.monthlyPay)}"
+                oninput="onReserveInput(${row.id}, 'monthlyPay', this.value)" onchange="onReserveInput(${row.id}, 'monthlyPay', this.value); this.value = fmtNum(parseNum(this.value))" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs" value="${fmtNum(row.priorReserve)}"
+                oninput="onReserveInput(${row.id}, 'priorReserve', this.value)" onchange="onReserveInput(${row.id}, 'priorReserve', this.value); this.value = fmtNum(parseNum(this.value))" />
+            </td>
+            <td id="reserve-amt-${row.id}" class="py-2.5 px-3 text-right font-bold text-blue-950 bg-blue-50/40 whitespace-nowrap">${formatWon(calcSingleReserve(row))}</td>
+            ${textCell(row.id, 'manager', row.manager, '담당자')}
+            <td class="py-2.5 px-2 text-center whitespace-nowrap">
+              <button type="button" class="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded hover:bg-rose-50 cursor-pointer whitespace-nowrap"
+                onclick="removeReserveRow(${row.id})">삭제</button>
+            </td>
+          </tr>
+          <tr id="reserve-note-${row.id}" class="hidden">
+            <td colspan="12" id="note-${row.id}" class="px-4 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50"></td>
+          </tr>`)
+        .join('');
+
+      reserveRows.forEach((row) => refreshRowStatus(row));
+      recalculateAll();
+    }
+
+    // 연구기간(또는 참여기간)을 개월 수로 환산 (양 끝 날짜 포함, 소수 첫째 자리)
+    function periodMonths(s, e) {
+      if (!s || !e) return null;
+      const sd = new Date(s + 'T00:00:00');
+      const ed = new Date(e + 'T00:00:00');
+      if (isNaN(sd.getTime()) || isNaN(ed.getTime()) || ed < sd) return null;
+      const days = Math.round((ed - sd) / 86400000) + 1;
+      return Math.round((days / 30.4375) * 10) / 10;
+    }
+
+    // 지급월수(개월)와 과제 연구기간을 비교해 전체 참여인지 중간 참여인지 판정
+    //  - none: 비교할 날짜가 없음 / zero: 개월 수 0
+    //  - full: 연구기간 전체 참여 / check: 중간 참여로 보여 참여일 확인 필요
+    //  - ok: 사용자가 입력한 참여기간이 개월 수와 일치 / mismatch: 입력한 참여기간과 개월 수가 다름
+    function participationStatus(row) {
+      const months = Number(row.months) || 0;
+      if (months <= 0) return { kind: 'zero' };
+      if (!row.rStart && !row.rEnd && !row.pStart && !row.pEnd) return { kind: 'none' };
+
+      const datesUntouched = (row.pStart || '') === (row.rStart || '') && (row.pEnd || '') === (row.rEnd || '');
+      if (datesUntouched) {
+        const proj = periodMonths(row.rStart, row.rEnd);
+        if (proj === null) return { kind: 'none' };
+        if (Math.abs(proj - months) <= 0.5) return { kind: 'full', short: '연구기간 전체 참여' };
+        const tail = months < proj
+          ? '중간에 참여한 과제로 보입니다. 참여 시작·종료일을 확인해 주세요.'
+          : '지급월수가 과제기간보다 깁니다. 개월 수와 참여 시작·종료일을 확인해 주세요.';
+        return {
+          kind: 'check',
+          note: `확인 필요 · 과제기간은 ${formatMonths(proj)}인데 지급월수는 ${formatMonths(months)}입니다. ${tail}`
+        };
+      }
+
+      const part = periodMonths(row.pStart, row.pEnd);
+      if (part === null) return { kind: 'check', note: '확인 필요 · 참여 시작일과 종료일을 모두 올바르게 입력해 주세요.' };
+      if (Math.abs(part - months) <= 0.5) return { kind: 'ok', short: `참여기간 ${formatMonths(part)} 일치` };
+      return {
+        kind: 'mismatch',
+        note: `확인 필요 · 입력한 참여기간은 ${formatMonths(part)}인데 개월 수는 ${formatMonths(months)}입니다. 참여 시작·종료일 또는 개월 수를 확인해 주세요.`
+      };
+    }
+
+    function refreshRowStatus(row) {
+      const st = participationStatus(row);
+      const needs = st.kind === 'check' || st.kind === 'mismatch';
+      const noteRow = document.getElementById(`reserve-note-${row.id}`);
+      const noteCell = document.getElementById(`note-${row.id}`);
+      const chip = document.getElementById(`chip-${row.id}`);
+      if (noteRow) noteRow.classList.toggle('hidden', !needs);
+      if (noteCell) noteCell.textContent = needs ? st.note : '';
+      if (chip) chip.textContent = st.short || '';
+      ['pstart', 'pend'].forEach((k) => document.getElementById(`${k}-${row.id}`)?.classList.toggle('date-check', needs));
+      return st;
+    }
+
+    // 입력 중에도 포커스를 잃지 않고 값·합계·기안문·메일을 즉시 갱신
+    function onReserveInput(id, field, rawValue) {
+      const row = reserveRows.find((r) => r.id === id);
+      if (!row) return;
+
+      const numericFields = ['months', 'monthlyPay', 'totalPay', 'priorReserve'];
+      row[field] = numericFields.includes(field) ? parseNum(rawValue) : rawValue;
+
+      // 월 급여액 × 개월 = 과제 급여합계 가 항상 맞도록 연동
+      if (field === 'months' || field === 'monthlyPay') {
+        row.totalPay = Math.round(row.monthlyPay * row.months);
+        setVal(`rt-${id}`, fmtNum(row.totalPay));
+      } else if (field === 'totalPay') {
+        row.monthlyPay = row.months > 0 ? row.totalPay / row.months : 0;
+        setVal(`rm-${id}`, fmtNum(row.monthlyPay));
+      }
+
+      const amtCell = document.getElementById(`reserve-amt-${id}`);
+      if (amtCell) amtCell.textContent = formatWon(calcSingleReserve(row));
+      document.getElementById(`reserve-row-${id}`)?.classList.toggle('row-warn', Number(row.months) <= 0);
+      refreshRowStatus(row);
+
+      recalculateAll();
+    }
+
+    function toggleReserveRowSelection(id, checked) {
+      const target = reserveRows.find((r) => r.id === id);
+      if (!target) return;
+      target.selected = checked;
+      const rowEl = document.getElementById(`reserve-row-${id}`);
+      if (rowEl) {
+        rowEl.classList.toggle('bg-white', checked);
+        rowEl.classList.toggle('bg-slate-50/60', !checked);
+        rowEl.classList.toggle('opacity-75', !checked);
+      }
+      recalculateAll();
+    }
+
+    function addReserveRow() {
+      reserveRows.push(newReserveRow());
+      renderReserve();
+    }
+
+    function removeReserveRow(id) {
+      reserveRows = reserveRows.filter((r) => r.id !== id);
+      renderReserve();
+    }
+
+    function toggleAllReserveSelection(checked) {
+      reserveRows.forEach((r) => { r.selected = checked; });
+      renderReserve();
+    }
+
+function resetReserveRows() {
+      reserveRows = [];
+      setVal('excel-paste-input', '');
+      renderReserve();
+      showToast('적립 과제 목록을 초기화했습니다.');
+    }
+
+    /* ===================== 정산 탭 (v8: 기적립/당해지급 분리 + 2가지 평균임금 비교) ===================== */
+    let payoutAllExcelRows = [];   // 엑셀에서 불러온 전체 과제 (드롭다운용, 급여합계 Q열 총합 계산용)
+    let payoutCurrentRows = [];    // 하단 표: 당해지급액(추가 지급) 재원
+    let payoutTotalManual = false; // 퇴직금 총액 직접 수정 여부
+    let lastSevMeta = { days: 0, mode: '', daily: 0, amt3m: 0, amtAll: 0, finalAmt: 0 };
+
+    let sev3mRows = [
+      { period: '', days: 0, pay: 0, active: false },
+      { period: '', days: 0, pay: 0, active: false },
+      { period: '', days: 0, pay: 0, active: false },
+      { period: '', days: 0, pay: 0, active: false }
+    ];
+    let lastSev3mEndDate = '';
+
+    function fmtDot(d) {
+      return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+    }
+
+    // 임용 종료일(마지막 근무일) 기준 직전 3개월을 고용노동부 방식으로 자동 분할 (기본 4행)
+    function buildMoel3mPeriods(endDateStr) {
+      const empty = [
+        { period: '', days: 0, pay: 0, active: false },
+        { period: '', days: 0, pay: 0, active: false },
+        { period: '', days: 0, pay: 0, active: false },
+        { period: '', days: 0, pay: 0, active: false }
+      ];
+      if (!endDateStr) return empty;
+      const ed = new Date(endDateStr + 'T00:00:00');
+      if (isNaN(ed.getTime())) return empty;
+
+      // 퇴직일자 = 마지막 근무일의 다음 날 (고용노동부 기준)
+      const ret = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate() + 1);
+      // 3개월 전 시작일 = 퇴직일자에서 3개월 뺀 날
+      const start = new Date(ret.getFullYear(), ret.getMonth() - 3, ret.getDate());
+      // 마지막 근무일 (ret - 1일) = ed
+      const segments = [];
+      let cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+      while (cur <= ed && segments.length < 4) {
+        const monthEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
+        const segEnd = monthEnd < ed ? monthEnd : ed;
+        const days = Math.round((segEnd - cur) / 86400000) + 1;
+        segments.push({
+          period: `${fmtDot(cur)} ~ ${fmtDot(segEnd)}`,
+          days: days,
+          pay: 0,
+          active: true
+        });
+        cur = new Date(segEnd.getFullYear(), segEnd.getMonth(), segEnd.getDate() + 1);
+      }
+      while (segments.length < 4) {
+        segments.push({ period: '', days: 0, pay: 0, active: false });
+      }
+      return segments;
+    }
+
+    function renderSev3mRows() {
+      const tbody = document.getElementById('sev-3m-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = sev3mRows.map((r, i) => `
+        <tr class="${r.active ? 'bg-white' : 'bg-slate-50/70 opacity-60'}">
+          <td class="py-1.5 px-2 text-center text-[11px] font-medium text-slate-700 whitespace-nowrap">
+            ${r.active ? escapeHtml(r.period) : '<span class="text-slate-400">-</span>'}
+          </td>
+          <td class="py-1.5 px-2 text-center">
+            <div class="inline-flex items-center gap-1">
+              <input type="number" min="0" class="input-field num-input w-14 py-1 px-1.5 text-xs ${r.active ? 'bg-white' : 'bg-slate-100'}"
+                value="${r.active ? r.days : ''}" ${r.active ? '' : 'disabled'}
+                oninput="onSev3mDaysInput(${i}, this.value)" onchange="onSev3mDaysInput(${i}, this.value)" />
+              <span class="text-[11px] text-slate-500">일</span>
+            </div>
+          </td>
+          <td class="py-1.5 px-2 text-right">
+            <input type="text" inputmode="numeric" class="input-field num-input w-full py-1 px-2 text-xs ${r.active ? 'bg-white' : 'bg-slate-100'}"
+              value="${r.active && r.pay ? fmtNum(r.pay) : (r.active ? '0' : '')}" placeholder="${r.active ? '0' : ''}" ${r.active ? '' : 'disabled'}
+              oninput="onSev3mPayInput(${i}, this.value)"
+              onchange="onSev3mPayInput(${i}, this.value); if(${r.active}) this.value = fmtNum(parseNum(this.value))" />
+          </td>
+        </tr>`).join('');
+    }
+
+    function onSev3mDaysInput(idx, val) {
+      if (!sev3mRows[idx]) return;
+      sev3mRows[idx].days = Math.max(0, parseNum(val));
+      recalcSeveranceComparison(true);
+    }
+
+    function onSev3mPayInput(idx, val) {
+      if (!sev3mRows[idx]) return;
+      sev3mRows[idx].pay = Math.max(0, parseNum(val));
+      recalcSeveranceComparison(true);
+    }
+
+    function getPayoutTenureDays() {
+      const start = (document.getElementById('emp-start')?.value || '').trim();
+      const end = (document.getElementById('emp-end')?.value || '').trim();
+      const excludeDays = Math.max(0, Math.floor(parseNum(document.getElementById('payout-exclude-days')?.value)));
+      if (!start || !end) return 0;
+      const sd = new Date(start + 'T00:00:00');
+      const ed = new Date(end + 'T00:00:00');
+      if (isNaN(sd.getTime()) || isNaN(ed.getTime()) || ed < sd) return 0;
+      const rawDays = Math.floor((ed - sd) / 86400000) + 1;
+      return Math.max(0, rawDays - excludeDays);
+    }
+
+    function recalcSeveranceComparison(skipRebuildRows) {
+      const endStr = (document.getElementById('emp-end')?.value || '').trim();
+      if (!skipRebuildRows && endStr !== lastSev3mEndDate) {
+        const oldPays = sev3mRows.map((r) => r.pay || 0);
+        sev3mRows = buildMoel3mPeriods(endStr);
+        sev3mRows.forEach((r, i) => { if (r.active && oldPays[i]) r.pay = oldPays[i]; });
+        lastSev3mEndDate = endStr;
+        renderSev3mRows();
+      } else if (!document.getElementById('sev-3m-tbody')?.children.length) {
+        renderSev3mRows();
+      }
+
+      const days = getPayoutTenureDays();
+      const badge = document.getElementById('payout-tenure-badge');
+      if (badge) badge.textContent = days > 0 ? `실제 재직일수: ${fmtNum(days)}일` : '재직일수: 임용기간 미입력';
+
+      const days3m = sev3mRows.reduce((acc, r) => acc + (r.active ? (Number(r.days) || 0) : 0), 0);
+      const pay3m = sev3mRows.reduce((acc, r) => acc + (r.active ? (Number(r.pay) || 0) : 0), 0);
+      // 고용노동부 방식: 1일 평균임금은 소수점 둘째 자리 기준 (정확한 비율로 계산 후 원단위 절사/반올림)
+      const daily3mRaw = (days3m > 0 && pay3m > 0) ? (pay3m / days3m) : 0;
+      const daily3mMoel = Math.round(daily3mRaw * 100) / 100;
+      const amt3m = (days > 0 && daily3mRaw > 0) ? Math.floor(daily3mRaw * 30 * (days / 365)) : 0;
+
+      const totalQPay = payoutAllExcelRows.reduce((acc, r) => acc + (Number(r.totalPay) || 0), 0);
+      const dailyAllRaw = (days > 0 && totalQPay > 0) ? (totalQPay / days) : 0;
+      const dailyAllMoel = Math.round(dailyAllRaw * 100) / 100;
+      const amtAll = (days > 0 && dailyAllRaw > 0) ? Math.floor(dailyAllRaw * 30 * (days / 365)) : 0;
+
+      const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      setT('sev-3m-foot-days-label', `합계 [ ${days3m}일 ]`);
+      setT('sev-3m-foot-days', `${days3m}일`);
+      setT('sev-3m-foot-pay', formatWon(pay3m));
+      setT('sev-daily-3m', `1일 평균임금: ${daily3mMoel.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`);
+      setT('sev-amt-3m', formatWon(amt3m));
+      setT('sev-total-q-pay', formatWon(totalQPay));
+      setT('sev-daily-all', `1일 평균임금: ${dailyAllMoel.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`);
+      setT('sev-amt-all', formatWon(amtAll));
+
+      const card3m = document.getElementById('sev-card-3m');
+      const cardAll = document.getElementById('sev-card-all');
+      const b3m = document.getElementById('sev-badge-3m');
+      const bAll = document.getElementById('sev-badge-all');
+
+      let winner = '';
+      let finalAmt = 0;
+      let daily = 0;
+      if (amt3m > 0 || amtAll > 0) {
+        if (amt3m >= amtAll) {
+          winner = '3m'; finalAmt = amt3m; daily = daily3mMoel;
+        } else {
+          winner = 'all'; finalAmt = amtAll; daily = dailyAllMoel;
+        }
+      }
+
+      if (card3m && cardAll && b3m && bAll) {
+        card3m.classList.toggle('border-indigo-500', winner === '3m');
+        card3m.classList.toggle('bg-indigo-50/40', winner === '3m');
+        b3m.classList.toggle('hidden', winner !== '3m');
+        cardAll.classList.toggle('border-indigo-500', winner === 'all');
+        cardAll.classList.toggle('bg-indigo-50/40', winner === 'all');
+        bAll.classList.toggle('hidden', winner !== 'all');
+      }
+
+      lastSevMeta = { days, mode: winner, daily, amt3m, amtAll, finalAmt };
+
+      const reason = document.getElementById('sev-selected-reason');
+      if (reason) {
+        if (winner === '3m') reason.textContent = '① 최종 3개월 평균임금 기준이 더 크므로 자동 적용되었습니다.';
+        else if (winner === 'all') reason.textContent = '② 전체 평균임금 기준(총급여÷재직일수)이 더 크므로 자동 적용되었습니다.';
+        else reason.textContent = '임용기간과 3개월 기본급(또는 엑셀)을 입력하면 자동 계산됩니다.';
+      }
+
+      if (!payoutTotalManual) {
+        const inp = document.getElementById('payout-total-input');
+        if (inp) inp.value = finalAmt > 0 ? fmtNum(finalAmt) : '';
+      }
+
+      updatePayoutSummaryBars();
+      renderGulimNoticePreview();
+    }
+
+    function updatePayoutSummaryBars() {
+      const totalSev = parseNum(document.getElementById('payout-total-input')?.value);
+      const sumPrior = payoutRows.reduce((acc, r) => acc + (Number(r.priorReserve) || 0), 0);
+      const needed = Math.max(0, Math.round(totalSev - sumPrior));
+      const sumCurrent = payoutCurrentRows.reduce((acc, r) => acc + (Number(r.payAmount) || 0), 0);
+      const remain = Math.round(needed - sumCurrent);
+
+      const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      setT('payout-sum-total-sev', formatWon(totalSev));
+      setT('payout-sum-prior', formatWon(sumPrior));
+      setT('payout-sum-needed', formatWon(needed));
+      setT('payout-sum-current', formatWon(sumCurrent));
+      setT('payout-sum-remain', formatWon(remain));
+
+      const rBox = document.getElementById('payout-remain-box');
+      if (rBox) {
+        rBox.className = remain === 0 && needed > 0
+          ? 'bg-emerald-50 border border-emerald-300 rounded-xl p-4'
+          : (remain < 0 ? 'bg-rose-50 border border-rose-200 rounded-xl p-4' : 'bg-slate-50 border border-slate-200 rounded-xl p-4');
+      }
+    }
+
+    function renderPayoutPickDropdown() {
+      const sel = document.getElementById('payout-pick-select');
+      if (!sel) return;
+      if (payoutAllExcelRows.length === 0) {
+        sel.innerHTML = '<option value="">-- 엑셀 과제에서 선택해 추가 --</option>';
+        return;
+      }
+      const opts = payoutAllExcelRows.map((r, idx) => {
+        const tag = (Number(r.priorReserve) || 0) > 0 ? '[기적립 있음]' : '[미적립]';
+        const label = `${tag} ${r.code || '과제번호없음'} | ${r.pi || '-'} | ${(r.name || '').slice(0, 22)}`;
+        return `<option value="${idx}">${escapeHtml(label)}</option>`;
+      });
+      sel.innerHTML = '<option value="">-- 엑셀 과제에서 선택해 추가 --</option>' + opts.join('');
+    }
+
+    function applyPayoutExcelPaste(appendMode) {
+      const raw = document.getElementById('payout-excel-input')?.value || '';
+      if (!raw.trim()) {
+        showToast('붙여넣을 기적립 엑셀 데이터를 입력해 주세요.');
+        return;
+      }
+
+      const parsedRows = parseDelimitedText(raw);
+      const allLoaded = [];
+      const priorOnly = [];
+      let skippedZero = 0;
+
+      if (isAimsLayout(parsedRows)) {
+        parseAimsReserveRows(raw, { assignIds: false }).forEach((r) => {
+          const tp = Number(r.totalPay) || 0;
+          const pr = Number(r.priorReserve) || 0;
+          if (tp <= 0 && pr <= 0) { skippedZero++; return; }
+          allLoaded.push({ code: r.code, pi: r.pi, name: r.name, rStart: r.rStart || '', rEnd: r.rEnd || '', totalPay: tp, priorReserve: pr });
+          if (pr > 0) {
+            const shouldRes = Math.floor(tp / 12);
+          priorOnly.push({
+            id: nextRowId++, code: r.code, pi: r.pi, name: r.name,
+            period: dotPeriod(r.rStart, r.rEnd),
+            totalPay: tp, basisAmount: shouldRes, priorReserve: pr
+          });
+          }
+        });
+      } else {
+        for (const cols of parsedRows) {
+          const normed = cols.map(normCell);
+          const firstFilled = normed.find((c) => c) || '';
+          if (/^(합계|총합계|소계)/.test(firstFilled)) continue;
+          if (normed.includes('과제번호') || normed.includes('연구과제번호')) continue;
+
+          let a = cols.findIndex((c) => CODE_RE.test(c.trim()));
+          if (a < 0) a = /^\d+$/.test((cols[0] || '').trim()) && cols.length >= 4 ? 1 : 0;
+          const code = (cols[a] || '').trim();
+          const pi = (cols[a + 1] || '').trim();
+          const name = (cols[a + 2] || '').replace(/\s+/g, ' ').trim();
+          const pr = parseNum(cols[a + 4] || cols[a + 3]);
+          if (!code && !name) continue;
+          allLoaded.push({ code, pi, name, rStart: '', rEnd: '', totalPay: 0, priorReserve: pr });
+          if (pr > 0) priorOnly.push({ id: nextRowId++, code, pi, name, period: '', totalPay: 0, basisAmount: 0, priorReserve: pr });
+        }
+      }
+
+      if (allLoaded.length === 0) {
+        showToast('반영할 과제를 찾지 못했습니다.');
+        return;
+      }
+
+      payoutAllExcelRows = appendMode ? payoutAllExcelRows.concat(allLoaded) : allLoaded;
+      payoutRows = appendMode ? payoutRows.concat(priorOnly) : priorOnly;
+      renderPayoutPickDropdown();
+      renderPayout();
+      recalcSeveranceComparison();
+      const zeroMsg = skippedZero > 0 ? ` (0원 ${skippedZero}건 제외)` : '';
+      showToast(`전체 ${allLoaded.length}건 로드 완료 · 기적립 ${priorOnly.length}건 자동 배치${zeroMsg}`);
+    }
+
+    function renderPayout() {
+      const pBody = document.getElementById('payout-prior-tbody');
+      if (pBody) {
+        if (payoutRows.length === 0) {
+          pBody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400 text-xs">기적립액이 있는 과제가 없습니다. 엑셀을 붙여넣거나 <strong>+ 기적립 행 추가</strong>를 눌러 주세요.</td></tr>';
+        } else {
+          pBody.innerHTML = payoutRows.map((row) => {
+            const avail = Number(row.basisAmount) || 0;
+            const prior = Number(row.priorReserve) || 0;
+            const extra = Math.max(0, avail - prior);
+            return `
+            <tr class="hover:bg-blue-50/30 transition">
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs font-medium" value="${escapeHtml(row.code)}" placeholder="S-2026-..."
+                oninput="updatePriorRow(${row.id}, 'code', this.value)" onchange="updatePriorRow(${row.id}, 'code', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.pi)}" placeholder="연구책임자"
+                oninput="updatePriorRow(${row.id}, 'pi', this.value)" onchange="updatePriorRow(${row.id}, 'pi', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.name)}" placeholder="과제명"
+                oninput="updatePriorRow(${row.id}, 'name', this.value)" onchange="updatePriorRow(${row.id}, 'name', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs text-center" value="${escapeHtml(row.period || '')}" placeholder="YYYY.MM.DD ~ YYYY.MM.DD"
+                oninput="updatePriorRow(${row.id}, 'period', this.value)" onchange="updatePriorRow(${row.id}, 'period', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs text-slate-700" value="${fmtNum(avail)}" title="자동 산출: 급여합계 ÷ 12 (직접 수정 가능)"
+                oninput="updatePriorRow(${row.id}, 'basisAmount', parseNum(this.value))"
+                onchange="updatePriorRow(${row.id}, 'basisAmount', parseNum(this.value)); this.value = fmtNum(parseNum(this.value))" /></td>
+              <td class="py-2 px-2 bg-blue-50/30"><input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs font-bold text-blue-950" value="${fmtNum(prior)}"
+                oninput="updatePriorRow(${row.id}, 'priorReserve', parseNum(this.value))"
+                onchange="updatePriorRow(${row.id}, 'priorReserve', parseNum(this.value)); this.value = fmtNum(parseNum(this.value))" /></td>
+              <td id="prior-extra-${row.id}" class="py-2 px-2 text-right font-bold text-emerald-900 bg-emerald-50/40 whitespace-nowrap">${fmtNum(extra)}</td>
+              <td class="py-2 px-2 text-center"><button type="button" class="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded hover:bg-rose-50 cursor-pointer"
+                onclick="removePayoutRow(${row.id})">삭제</button></td>
+            </tr>`;
+          }).join('');
+        }
+      }
+
+      const cBody = document.getElementById('payout-current-tbody');
+      if (cBody) {
+        if (payoutCurrentRows.length === 0) {
+          cBody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400 text-xs">선택된 당해지급 재원이 없습니다. 위 드롭다운에서 과제를 고르거나 <strong>+ 직접 추가</strong>를 눌러 주세요.</td></tr>';
+        } else {
+          cBody.innerHTML = payoutCurrentRows.map((row) => `
+            <tr class="hover:bg-indigo-50/30 transition">
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs font-medium" value="${escapeHtml(row.code)}" placeholder="S-2026-..."
+                oninput="updateCurrentRow(${row.id}, 'code', this.value)" onchange="updateCurrentRow(${row.id}, 'code', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.pi)}" placeholder="연구책임자"
+                oninput="updateCurrentRow(${row.id}, 'pi', this.value)" onchange="updateCurrentRow(${row.id}, 'pi', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs" value="${escapeHtml(row.name)}" placeholder="과제명"
+                oninput="updateCurrentRow(${row.id}, 'name', this.value)" onchange="updateCurrentRow(${row.id}, 'name', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" class="input-field py-1.5 px-2 text-xs text-center" value="${escapeHtml(row.period || '')}" placeholder="YYYY.MM.DD ~ YYYY.MM.DD"
+                oninput="updateCurrentRow(${row.id}, 'period', this.value)" onchange="updateCurrentRow(${row.id}, 'period', this.value)" /></td>
+              <td class="py-2 px-2"><input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs text-slate-700" value="${fmtNum(row.priorReserve || 0)}"
+                oninput="updateCurrentRow(${row.id}, 'priorReserve', parseNum(this.value))"
+                onchange="updateCurrentRow(${row.id}, 'priorReserve', parseNum(this.value)); this.value = fmtNum(parseNum(this.value))" /></td>
+              <td class="py-2 px-2 bg-emerald-50/40"><input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs font-bold text-emerald-900 bg-white/80" value="${fmtNum(row.maxPayable || 0)}" title="자동 산출: (급여합계 ÷ 12) - 기적립액 (직접 수정 가능)"
+                oninput="updateCurrentRow(${row.id}, 'maxPayable', parseNum(this.value))"
+                onchange="updateCurrentRow(${row.id}, 'maxPayable', parseNum(this.value)); this.value = fmtNum(parseNum(this.value))" /></td>
+              <td class="py-2 px-2 bg-indigo-50/30"><input type="text" inputmode="numeric" class="input-field num-input py-1.5 px-2 text-xs font-bold text-indigo-950" value="${fmtNum(row.payAmount)}"
+                oninput="updateCurrentRow(${row.id}, 'payAmount', parseNum(this.value))"
+                onchange="updateCurrentRow(${row.id}, 'payAmount', parseNum(this.value)); this.value = fmtNum(parseNum(this.value))" /></td>
+              <td class="py-2 px-2 text-center"><button type="button" class="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded hover:bg-rose-50 cursor-pointer"
+                onclick="removeCurrentRow(${row.id})">삭제</button></td>
+            </tr>`).join('');
+        }
+      }
+
+      updatePayoutSummaryBars();
+      renderGulimNoticePreview();
+    }
+
+    function updatePriorRow(id, field, value) {
+      const target = payoutRows.find((r) => r.id === id);
+      if (!target) return;
+      target[field] = value;
+      const extraEl = document.getElementById(`prior-extra-${id}`);
+      if (extraEl) {
+        const extra = Math.max(0, (Number(target.basisAmount) || 0) - (Number(target.priorReserve) || 0));
+        extraEl.textContent = fmtNum(extra);
+      }
+      updatePayoutSummaryBars();
+      renderGulimNoticePreview();
+    }
+
+    function updateCurrentRow(id, field, value) {
+      const target = payoutCurrentRows.find((r) => r.id === id);
+      if (!target) return;
+      target[field] = value;
+      updatePayoutSummaryBars();
+      renderGulimNoticePreview();
+    }
+
+    function addPriorReserveRow() {
+      payoutRows.push({ id: nextRowId++, code: '', pi: '', name: '', period: '', totalPay: 0, basisAmount: 0, priorReserve: 0 });
+      renderPayout();
+    }
+
+    function removePayoutRow(id) {
+      payoutRows = payoutRows.filter((r) => r.id !== id);
+      renderPayout();
+    }
+
+    function addCurrentFromDropdown() {
+      const sel = document.getElementById('payout-pick-select');
+      const idx = sel?.value;
+      if (idx === '' || idx === undefined) {
+        showToast('담을 과제를 드롭다운에서 선택해 주세요.');
+        return;
+      }
+      const src = payoutAllExcelRows[Number(idx)];
+      if (!src) return;
+      const shouldReserve = Math.floor((Number(src.totalPay) || 0) / 12);
+      const prAmt = Number(src.priorReserve) || 0;
+      const maxPay = Math.max(0, shouldReserve - prAmt);
+      payoutCurrentRows.push({
+        id: nextRowId++,
+        code: src.code,
+        pi: src.pi,
+        name: src.name,
+        period: dotPeriod(src.rStart, src.rEnd),
+        priorReserve: prAmt,
+        shouldReserve: shouldReserve,
+        maxPayable: maxPay,
+        payAmount: 0
+      });
+      sel.value = '';
+      renderPayout();
+      showToast('당해지급 재원에 과제를 추가했습니다.');
+    }
+
+    function addCurrentPayoutRow() {
+      payoutCurrentRows.push({ id: nextRowId++, code: '', pi: '', name: '', period: '', priorReserve: 0, shouldReserve: 0, maxPayable: 0, payAmount: 0 });
+      renderPayout();
+    }
+
+    function removeCurrentRow(id) {
+      payoutCurrentRows = payoutCurrentRows.filter((r) => r.id !== id);
+      renderPayout();
+    }
+
+    function resetPayoutAll() {
+      payoutAllExcelRows = [];
+      payoutRows = [];
+      payoutCurrentRows = [];
+      payoutTotalManual = false;
+      setVal('payout-excel-input', '');
+      lastSev3mEndDate = '';
+      sev3mRows = buildMoel3mPeriods((document.getElementById('emp-end')?.value || '').trim());
+      renderSev3mRows();
+      setVal('payout-exclude-days', '0');
+      setVal('payout-total-input', '');
+      renderPayoutPickDropdown();
+      renderPayout();
+      recalcSeveranceComparison();
+      showToast('2번 탭 정산 내역을 초기화했습니다.');
+    }
+
+    /* ===================== 기안문 (굴림 12pt, 인라인 서식) ===================== */
+    const G_FONT = "font-family:'Gulim','굴림',sans-serif;font-size:12pt;line-height:1.55;color:#111827;";
+    const G_TABLE = `font-family:'Gulim','굴림',sans-serif;font-size:10pt;line-height:1.4;color:#111827;width:660px;max-width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #374151;`;
+    const G_TH = (w) => `font-family:'Gulim','굴림',sans-serif;font-size:10pt;line-height:1.35;color:#111827;width:${w};border:1px solid #374151;padding:5px 6px;background-color:#f3f4f6;font-weight:700;text-align:center;`;
+    const G_TD = (align, bold) => `font-family:'Gulim','굴림',sans-serif;font-size:10pt;line-height:1.35;color:#111827;border:1px solid #374151;padding:5px 6px;text-align:${align};vertical-align:middle;word-break:keep-all;overflow-wrap:break-word;${bold ? 'font-weight:700;' : ''}`;
+    const G_P = (extra) => `${G_FONT}margin:0;${extra || ''}`;
+
+    // 대상 연구원 수. 지금은 1명만 다루며, '연구원 추가' 기능이 생기면 인원 수를 돌려주도록 바꿉니다.
+    function getPersonCount() {
+      return people.length;
+    }
+
+    const dotDate = (iso) => String(iso || '').replace(/-/g, '.');
+    const dotPeriod = (a, b) => (a || b ? `${dotDate(a) || '?'} ~ ${dotDate(b) || '?'}` : '-');
+    const nbsp = (n) => '&nbsp;'.repeat(n);
+
+    // 연구원 1명일 때: [약과학연구소] PDF 양식
+    function renderNoticeSingle(container) {
+      saveCurrentPersonState();
+      const p = getActivePerson();
+      const e = escapeHtml;
+      const dept = p.dept || '소속 미입력';
+      const rank = p.rank || '직급 미입력';
+      const name = p.name || '성명 미입력';
+      const selected = p.reserveRows.filter((r) => r.selected);
+
+      const P = (html, extra) => `<p style="${G_P(extra)}">${html}</p>`;
+      const gap = P('&nbsp;');
+
+      // 전체 적용기간 및 총 개월 수 계산
+      const starts = selected.map((r) => r.pStart || r.rStart || p.start).filter(Boolean).sort();
+      const ends = selected.map((r) => r.pEnd || r.rEnd || p.end).filter(Boolean).sort();
+      const totalPeriod = starts.length && ends.length ? `${dotDate(starts[0])}. ~ ${dotDate(ends[ends.length - 1])}.` : dotPeriod(p.start, p.end);
+      const totalMonths = selected.reduce((acc, r) => acc + (Number(r.months) || 0), 0);
+      const totalReserve = selected.reduce((acc, r) => acc + calcSingleReserve(r), 0);
+
+      let rowsHtml = '';
+      if (selected.length === 0) {
+        rowsHtml = `<tr><td colspan="5" style="${G_TD('center')}">선택된 과제가 없습니다.</td></tr>`;
+      } else {
+        rowsHtml = selected.map((r) => {
+          const infoLines = [
+            `과제명 : ${e(r.name || '과제명 미입력')}`,
+            `연구책임자 : ${e(r.pi || '-')}`,
+            `과제번호 : ${e(r.code || '-')}`
+          ].join('<br/>');
+          return `
+            <tr>
+              <td style="${G_TD('left')}">${infoLines}</td>
+              <td style="${G_TD('center')}">${e(dotPeriod(r.rStart, r.rEnd))}</td>
+              <td style="${G_TD('center')}">${e(dotPeriod(r.pStart, r.pEnd))}</td>
+              <td style="${G_TD('right')}">${e(fmtNum(r.monthlyPay))}</td>
+              <td style="${G_TD('right', true)}">${e(fmtNum(calcSingleReserve(r)))}</td>
+            </tr>`;
+        }).join('');
+        rowsHtml += `
+          <tr>
+            <td colspan="3" style="${G_TD('center', true)}">퇴직금 적립액</td>
+            <td style="${G_TD('center', true)}">합계</td>
+            <td style="${G_TD('right', true)}">${e(fmtNum(totalReserve))}</td>
+          </tr>`;
+      }
+
+      const tableHtml = `
+        <table style="${G_TABLE}">
+          <thead><tr>
+            <th style="${G_TH('40%')}">연구 과제 정보</th>
+            <th style="${G_TH('16%')}">당해연도<br/>연구기간</th>
+            <th style="${G_TH('16%')}">참여기간</th>
+            <th style="${G_TH('14%')}">평균급여(월)</th>
+            <th style="${G_TH('14%')}">퇴직금<br/>적립액</th>
+          </tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`;
+
+      container.innerHTML = [
+        P(`[수${nbsp(2)}신] 연구정보처장`),
+        P(`[제${nbsp(2)}목] [${e(dept)}] ${e(rank)}(${e(name)}) 퇴직금 적립 요청`),
+        gap,
+        P('1. 귀 부서의 협조에 감사드립니다.'),
+        P(`2. ${e(dept)} 소속 연구원의 퇴직금 적립을 아래와 같이 요청하오니 협조하여 주시기 바랍니다.`),
+        gap,
+        P(`${nbsp(2)}가. 적립대상: ${e(name)}(${e(dept)})`),
+        P(`${nbsp(2)}나. 연구기간: ${e(totalPeriod)}${totalMonths > 0 ? `(${e(formatMonths(totalMonths))})` : ''}`),
+        P(`${nbsp(2)}다. 적립금액: ${e(formatWon(totalReserve))}`),
+        P(`${nbsp(2)}라. 적립재원`),
+        tableHtml,
+        gap,
+        P(`붙임${nbsp(2)}${e(dept)} ${e(rank)}(${e(name)}) 퇴직금 산출 근거 1부.${nbsp(2)}끝.`)
+      ].join('');
+    }
+
+    // 연구원 2명 이상일 때: [기초과학연구소] PDF 양식
+    function renderNoticeMultiple(container) {
+      saveCurrentPersonState();
+      const e = escapeHtml;
+      const firstDept = people.find((p) => p.dept)?.dept || '소속 미입력';
+      const namesStr = people.map((p, i) => p.name || `연구원${i + 1}`).join(', ');
+      const P = (html, extra) => `<p style="${G_P(extra)}">${html}</p>`;
+      const gap = P('&nbsp;');
+
+      // 2. 퇴직금 적립 대상자 표
+      const currentYear = new Date().getFullYear();
+      const targetRows = people.map((p, i) => {
+        const name = p.name || `연구원${i + 1}`;
+        const rank = p.rank || '연구원';
+        const period = dotPeriod(p.start, p.end);
+        const year = (p.end || p.start || '').slice(0, 4) || String(currentYear);
+        return `
+          <tr>
+            <td style="${G_TD('center')}">${e(rank)}</td>
+            <td style="${G_TD('center')}">${e(name)}</td>
+            <td style="${G_TD('center')}">${e(period)}</td>
+            <td style="${G_TD('center')}">${e(year)}</td>
+          </tr>`;
+      }).join('');
+
+      const targetTable = `
+        <table style="${G_TABLE}">
+          <thead><tr>
+            <th style="${G_TH('22%')}">직종</th>
+            <th style="${G_TH('20%')}">성명</th>
+            <th style="${G_TH('38%')}">임용기간</th>
+            <th style="${G_TH('20%')}">퇴직금 적립연도</th>
+          </tr></thead>
+          <tbody>${targetRows}</tbody>
+        </table>`;
+
+      // 3. 퇴직금 적립 재원 표
+      const resourceRows = [];
+      let grandTotal = 0;
+      people.forEach((p, i) => {
+        const name = p.name || `연구원${i + 1}`;
+        const selected = (p.reserveRows || []).filter((r) => r.selected);
+        if (selected.length === 0) {
+          resourceRows.push(`
+            <tr>
+              <td style="${G_TD('center')}">${e(name)}</td>
+              <td style="${G_TD('left')}">선택된 과제가 없습니다.</td>
+              <td style="${G_TD('center')}">-</td>
+              <td style="${G_TD('right')}">0</td>
+              <td style="${G_TD('right', true)}">0원</td>
+            </tr>`);
+        } else {
+          selected.forEach((r, rIdx) => {
+            const amt = calcSingleReserve(r);
+            grandTotal += amt;
+            const infoLines = [
+              `• 과제명: ${e(r.name || '과제명 미입력')}`,
+              `• 과제번호: ${e(r.code || '-')}`,
+              `• 과제책임자: ${e(r.pi || '-')}`
+            ].join('<br/>');
+            resourceRows.push(`
+              <tr>
+                ${rIdx === 0 ? `<td style="${G_TD('center', true)}" rowspan="${selected.length}">${e(name)}</td>` : ''}
+                <td style="${G_TD('left')}">${infoLines}</td>
+                <td style="${G_TD('center')}">${e(dotPeriod(r.pStart, r.pEnd))}</td>
+                <td style="${G_TD('right')}">${e(fmtNum(r.monthlyPay))}</td>
+                <td style="${G_TD('right', true)}">${e(formatWon(amt))}</td>
+              </tr>`);
+          });
+        }
+      });
+
+      resourceRows.push(`
+        <tr>
+          <td colspan="4" style="${G_TD('center', true)}">합 계</td>
+          <td style="${G_TD('right', true)}">${e(formatWon(grandTotal))}</td>
+        </tr>`);
+
+      const resourceTable = `
+        <table style="${G_TABLE}">
+          <thead><tr>
+            <th style="${G_TH('12%')}">성명</th>
+            <th style="${G_TH('42%')}">과제정보</th>
+            <th style="${G_TH('18%')}">적용기간</th>
+            <th style="${G_TH('14%')}">급여지급액(월)</th>
+            <th style="${G_TH('14%')}">퇴직금 적립액</th>
+          </tr></thead>
+          <tbody>${resourceRows.join('')}</tbody>
+        </table>`;
+
+      container.innerHTML = [
+        P(`[수${nbsp(2)}신] 연구정보처장`),
+        P(`[제${nbsp(2)}목] [${e(firstDept)}] 연구원 퇴직금 적립 요청(${e(namesStr)})`),
+        gap,
+        P(`${e(firstDept)} 소속 유급연구원에 대한 퇴직금 적립을 아래와 같이 요청하오니 협조하여 주시기 바랍니다.`),
+        gap,
+        P('1. 요청 사유: 연구과제 종료에 따른 퇴직금 적립'),
+        P('2. 퇴직금 적립 대상자'),
+        targetTable,
+        gap,
+        P('3. 퇴직금 적립 재원'),
+        resourceTable,
+        gap,
+        P('붙임 퇴직금 산출 근거 각 1부. 끝.')
+      ].join('');
+    }
+
+    function renderGulimNoticePreview(force) {
+      const container = document.getElementById('gulim-notice-container');
+      if (!container) return;
+      if (isNoticeEdited && !force) return;
+
+      document.getElementById('notice-extra')?.classList.add('hidden');
+
+      if (currentTab === 'reserve') {
+        if (getPersonCount() <= 1) {
+          renderNoticeSingle(container);
+        } else {
+          renderNoticeMultiple(container);
+        }
+        return;
+      }
+
+      // 2번 탭(지급 정산) - 신분별 수신처 자동 분기 + 1번 방식(기적립/당해지급 두 줄 분리)
+      saveCurrentPersonState();
+      const e = escapeHtml;
+      const v = (id, fallback) => (document.getElementById(id)?.value || fallback || '').trim();
+      const dept = v('emp-dept', '소속 미입력');
+      const rank = v('emp-rank', '연구원');
+      const name = v('emp-name', '대상자');
+      const start = v('emp-start');
+      const end = v('emp-end');
+
+      const rankCompact = rank.replace(/\s+/g, '');
+      let receiver = '연구정보처장';
+      if (/교원|교수|강사/.test(rankCompact)) receiver = '교무혁신처장';
+      else if (/직원|행정원|계약직/.test(rankCompact)) receiver = '총무처장';
+
+      const personPeriod = dotPeriod(start, end);
+      const tenureDays = getPayoutTenureDays();
+      const tenureDaysText = tenureDays > 0 ? `${fmtNum(tenureDays)}일` : '-';
+
+      const P = (html, extra) => `<p style="${G_P(extra)}">${html}</p>`;
+      const gap = P('&nbsp;');
+
+      const totalSev = parseNum(document.getElementById('payout-total-input')?.value);
+      const totalPrior = payoutRows.reduce((acc, r) => acc + (Number(r.priorReserve) || 0), 0);
+      const totalCurrent = payoutCurrentRows.reduce((acc, r) => acc + (Number(r.payAmount) || 0), 0);
+      const displayTotal = totalSev > 0 ? totalSev : (totalPrior + totalCurrent);
+
+      // 가. 퇴직금 지급 대상자 표 (4열)
+      const targetTable = `
+        <table style="${G_TABLE}">
+          <thead><tr>
+            <th style="${G_TH('32%')}">소속</th>
+            <th style="${G_TH('22%')}">직급</th>
+            <th style="${G_TH('18%')}">성명</th>
+            <th style="${G_TH('28%')}">재직기간</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td style="${G_TD('center')}">${e(dept)}</td>
+              <td style="${G_TD('center')}">${e(rank)}</td>
+              <td style="${G_TD('center')}">${e(name)}</td>
+              <td style="${G_TD('center')}">${e(personPeriod)}</td>
+            </tr>
+          </tbody>
+        </table>`;
+
+      // 나. 재원 행 구성 (기적립 행과 당해지급 행 분리)
+      const resArr = [];
+      payoutRows.forEach((r) => {
+        const infoLines = [
+          `○ 과제명: ${e(r.name || '과제명 미입력')}`,
+          `○ 과제번호: ${e(r.code || '-')}`,
+          `○ 연구책임자: ${e(r.pi || '-')}`
+        ].join('<br/>');
+        resArr.push(`
+          <tr>
+            <td style="${G_TD('left')}">${infoLines}</td>
+            <td style="${G_TD('center')}">${e(personPeriod)}</td>
+            <td style="${G_TD('right')}">${e(fmtNum(r.priorReserve))}</td>
+            <td style="${G_TD('center')}">※ 기적립</td>
+          </tr>`);
+      });
+      payoutCurrentRows.forEach((r) => {
+        const infoLines = [
+          `○ 과제명: ${e(r.name || '과제명 미입력')}`,
+          `○ 과제번호: ${e(r.code || '-')}`,
+          `○ 연구책임자: ${e(r.pi || '-')}`
+        ].join('<br/>');
+        resArr.push(`
+          <tr>
+            <td style="${G_TD('left')}">${infoLines}</td>
+            <td style="${G_TD('center')}">${e(personPeriod)}</td>
+            <td style="${G_TD('right')}">${e(fmtNum(r.payAmount))}</td>
+            <td style="${G_TD('center')}">당해지급</td>
+          </tr>`);
+      });
+
+      let resourceRows = resArr.length > 0
+        ? resArr.join('') + `
+          <tr>
+            <td colspan="2" style="${G_TD('center', true)}">합계</td>
+            <td style="${G_TD('right', true)}">${e(fmtNum(totalPrior + totalCurrent))}</td>
+            <td style="${G_TD('center')}">&nbsp;</td>
+          </tr>`
+        : `<tr><td colspan="4" style="${G_TD('center')}">정산 대상 과제가 없습니다.</td></tr>`;
+
+      const calcBasisLine = lastSevMeta.mode === 'all'
+        ? `· 적용기준: 전체 평균임금 (1일 평균임금 ${e(fmtNum(lastSevMeta.daily))}원 × 30일 × ${e(tenureDaysText)}/365)`
+        : (lastSevMeta.mode === '3m'
+          ? `· 적용기준: 최종 3개월 평균임금 (1일 평균임금 ${e(fmtNum(lastSevMeta.daily))}원 × 30일 × ${e(tenureDaysText)}/365)`
+          : '· 실계산: 첨부파일(산출내역) 참조');
+
+      const detailTable = `
+        <table style="${G_TABLE}">
+          <thead>
+            <tr>
+              <th style="${G_TH('22%')}">재직기간</th>
+              <th colspan="2" style="${G_TH('60%')}">퇴직금 산출 계산식</th>
+              <th style="${G_TH('18%')}">퇴직금액</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="${G_TD('center')}">${e(personPeriod)}</td>
+              <td colspan="2" style="${G_TD('left')}">
+                ◎ 퇴직금 = [(1일 평균임금 × 30일) × (총 재직일수 / 365)]<br/>
+                · 근속일수 : ${e(tenureDaysText)}<br/>
+                ${calcBasisLine}
+              </td>
+              <td style="${G_TD('right', true)}">${e(formatWon(displayTotal))}</td>
+            </tr>
+            <tr>
+              <th colspan="4" style="${G_TH('100%')}">재원</th>
+            </tr>
+            <tr>
+              <th style="${G_TH('46%')}">과제정보</th>
+              <th style="${G_TH('22%')}">적립기간</th>
+              <th style="${G_TH('16%')}">금액(원)</th>
+              <th style="${G_TH('16%')}">비고</th>
+            </tr>
+            ${resourceRows}
+          </tbody>
+        </table>`;
+
+      const footNote = totalCurrent > 0
+        ? P(`※는 해당 연구과제에서 퇴직금을 기적립한 금액(${e(formatWon(totalPrior))})이며, 부족분(${e(formatWon(totalCurrent))})은 당해연도 과제에서 지급하고자 함`, 'margin-top:4px;')
+        : P('※는 해당 연구과제에서 퇴직금을 기적립한 금액임', 'margin-top:4px;');
+
+      container.innerHTML = [
+        P(`[수${nbsp(2)}신] ${e(receiver)}`),
+        P(`[제${nbsp(2)}목] [${e(dept)}] ${e(rank)}(${e(name)}) 퇴직금 지급 요청`),
+        gap,
+        P('1. 관련'),
+        P(`2. 위 호와 관련하여 ${e(dept)} 소속 ${e(rank)}(${e(name)})의 면직에 따른 퇴직금 지급을 아래와 같이 요청하오니 협조하여 주시기 바랍니다.`),
+        gap,
+        P(`${nbsp(2)}가. 퇴직금 지급 대상자`),
+        targetTable,
+        gap,
+        P(`${nbsp(2)}나. 퇴직금 지급 요청 내역`),
+        detailTable,
+        footNote,
+        gap,
+        P(`붙임${nbsp(2)}퇴직금 산출내역(${e(name)}) 1부.${nbsp(2)}끝.`)
+      ].join('');
+    }
+
+    function copyGulimNotice() {
+      const container = document.getElementById('gulim-notice-container');
+      if (!container) return;
+
+      const range = document.createRange();
+      range.selectNodeContents(container);
+      const selection = window.getSelection();
+      if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try {
+          const ok = document.execCommand('copy');
+          selection.removeAllRanges();
+          if (ok) {
+            showToast('굴림체 12pt 기안문 본문·표를 복사했습니다.');
+            return;
+          }
+        } catch (e) {
+          selection.removeAllRanges();
+        }
+      }
+      copyTextToClipboard(container.innerText.trim(), '기안문 내용을 텍스트로 복사했습니다.');
+    }
+
+    /* ===================== 합계 / 메일 ===================== */
+    function recalculateAll() {
+      const selectedReserve = reserveRows.filter((r) => r.selected);
+      const sumPay = selectedReserve.reduce((acc, r) => acc + (Number(r.totalPay) || 0), 0);
+      const sumPrior = selectedReserve.reduce((acc, r) => acc + (Number(r.priorReserve) || 0), 0);
+      const sumReserve = selectedReserve.reduce((acc, r) => acc + calcSingleReserve(r), 0);
+
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      setText('reserve-sum-pay', formatWon(sumPay));
+      setText('reserve-sum-prior', formatWon(sumPrior));
+      setText('reserve-sum-total', formatWon(sumReserve));
+
+      const warnEl = document.getElementById('reserve-warn');
+      if (warnEl) {
+        const zero = selectedReserve.filter((r) => Number(r.months) <= 0).length;
+        const check = selectedReserve.filter((r) => {
+          const k = participationStatus(r).kind;
+          return k === 'check' || k === 'mismatch';
+        }).length;
+        const msgs = [];
+        if (zero > 0) msgs.push(`선택된 과제 중 ${zero}건은 개월 수가 0이라 적립액이 0원입니다. 노란색 행의 개월 수와 월 급여액을 입력해 주세요.`);
+        if (check > 0) msgs.push(`${check}건은 지급월수가 과제기간과 달라 참여 시작·종료일 확인이 필요합니다. 행 아래 주황색 안내가 있는 과제를 확인해 주세요.`);
+        warnEl.classList.toggle('hidden', msgs.length === 0);
+        warnEl.innerHTML = msgs.map(escapeHtml).join('<br/>');
+      }
+
+      const pBasis = payoutRows.reduce((acc, r) => acc + (Number(r.basisAmount) || 0), 0);
+      const pPrior = payoutRows.reduce((acc, r) => acc + (Number(r.priorReserve) || 0), 0);
+      setText('payout-sum-basis', formatWon(pBasis));
+      setText('payout-sum-prior', formatWon(pPrior));
+      setText('payout-sum-diff', formatWon(pBasis - pPrior));
+
+      syncAllOutputs(false);
+    }
+
+    function buildMailBodyText() {
+      const v = (id) => (document.getElementById(id)?.value || '').trim();
+      const dept = v('emp-dept');
+      const rank = v('emp-rank');
+      const name = v('emp-name') || '미입력';
+      const id = v('emp-id');
+      const start = v('emp-start');
+      const end = v('emp-end');
+
+      const personInfo = [
+        dept ? `소속 ${dept}` : '', rank, name,
+        id ? `사번 ${id}` : '',
+        start || end ? `임용기간 ${start || '?'} ~ ${end || '?'}` : ''
+      ].filter(Boolean).join(' / ');
+
+      const lines = [`대상자: ${personInfo}`];
+
+      if (currentTab === 'reserve') {
+        const selected = reserveRows.filter((r) => r.selected);
+        if (selected.length === 0) {
+          lines.push('- 선택된 과제가 없습니다.');
+        } else {
+          selected.forEach((r, idx) => {
+            const mgr = (r.manager || '').trim();
+            lines.push(
+              `${idx + 1}) [${(r.code || '과제번호 미입력').trim()}] ${(r.name || '과제명 미입력').trim()} ` +
+              `(연구책임자: ${(r.pi || '연구책임자 미입력').trim()}${mgr ? `, 담당자: ${mgr}` : ''}): ` +
+              `월 ${formatWon(r.monthlyPay)} × 1/12 × ${formatMonths(r.months)} = ${formatWon(calcSingleReserve(r))}`
+            );
+          });
+          lines.push(`▶ 과제별 적립액 합계: ${formatWon(selected.reduce((acc, r) => acc + calcSingleReserve(r), 0))}`);
+        }
+      } else if (payoutRows.length === 0) {
+        lines.push('- 정산 대상 과제가 없습니다.');
+      } else {
+        payoutRows.forEach((r, idx) => {
+          lines.push(
+            `${idx + 1}) [${(r.code || '과제번호 미입력').trim()}] ${(r.name || '과제명 미입력').trim()} ` +
+            `(연구책임자: ${(r.pi || '연구책임자 미입력').trim()}): ` +
+            `지급기준액 ${formatWon(r.basisAmount)} - 기적립액 ${formatWon(r.priorReserve)} = 차액 ${formatWon(calcPayoutDiff(r))}`
+          );
+        });
+        lines.push(`▶ 정산 차액 합계: ${formatWon(payoutRows.reduce((acc, r) => acc + calcPayoutDiff(r), 0))}`);
+      }
+      return lines.join('\n');
+    }
+
+    function mailSubjectText() {
+      const personName = (document.getElementById('emp-name')?.value || '대상자').trim();
+      const tabLabel = currentTab === 'reserve' ? '퇴직금 적립 산출 내역' : '퇴직금 지급·기적립액 정산 내역';
+      return `[아주대 퇴직금] ${personName} ${tabLabel}`;
+    }
+
+    function markMailFieldEdited(fieldId) {
+      const el = document.getElementById(fieldId);
+      if (el) el.dataset.edited = '1';
+    }
+
+    function resetMailBodyToSummary() {
+      const subjectEl = document.getElementById('mail-subject-input');
+      const bodyEl = document.getElementById('mail-body-preview');
+      if (subjectEl) { subjectEl.dataset.edited = ''; subjectEl.value = mailSubjectText(); }
+      if (bodyEl) { bodyEl.dataset.edited = ''; bodyEl.value = buildMailBodyText(); }
+      showToast('메일 제목과 본문을 최신 산출 내용으로 맞췄습니다.');
+    }
+
+    function syncAllOutputs(forceMailReset) {
+      renderGulimNoticePreview();
+      const subjectEl = document.getElementById('mail-subject-input');
+      const bodyEl = document.getElementById('mail-body-preview');
+      if (subjectEl && (forceMailReset || subjectEl.dataset.edited !== '1')) subjectEl.value = mailSubjectText();
+      if (bodyEl && (forceMailReset || bodyEl.dataset.edited !== '1')) bodyEl.value = buildMailBodyText();
+    }
+
+    function copyFullExport() {
+      const subject = (document.getElementById('mail-subject-input')?.value || '').trim();
+      const bodyText = (document.getElementById('mail-body-preview')?.value || buildMailBodyText()).trim();
+      copyTextToClipboard(subject ? `제목: ${subject}\n\n${bodyText}` : bodyText, '계산 내역 전체가 클립보드에 복사되었습니다.');
+    }
+
+    function sendEmailToManager() {
+      try {
+        const toEl = document.getElementById('mail-to-input');
+        const toAddr = (toEl?.value || '').trim();
+        if (!toAddr) {
+          showToast('받는 사람 이메일 주소를 입력해 주세요.');
+          toEl?.focus();
+          return;
+        }
+        const subject = (document.getElementById('mail-subject-input')?.value || '').trim() || mailSubjectText();
+        const bodyText = (document.getElementById('mail-body-preview')?.value || '').trim() || buildMailBodyText();
+
+        // 어떤 환경에서도 내용을 잃지 않도록 먼저 클립보드에 복사
+        copyTextToClipboard(`제목: ${subject}\n\n${bodyText}`, '제목과 본문을 복사했습니다. 메일 작성창이 열리지 않으면 붙여넣기(Ctrl+V) 해 주세요.');
+
+        const normalizedBody = bodyText.replace(/\r?\n/g, '\r\n');
+        let mailtoUrl = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(normalizedBody)}`;
+        if (mailtoUrl.length > 2000) {
+          mailtoUrl = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent('클립보드에 복사된 산출 내역을 붙여넣기(Ctrl+V)해 주세요.')}`;
+        }
+        window.location.href = mailtoUrl;
+      } catch (err) {
+        console.error('sendEmailToManager error:', err);
+        showToast('메일 작성창을 여는 중 오류가 발생했습니다. 복사된 내용을 메일 앱에 붙여넣어 주세요.');
+      }
+    }
+
+    /* ===================== 탭 ===================== */
+    function applyTabVisualState(tab) {
+      const isReserve = tab === 'reserve';
+      document.getElementById('tab-reserve')?.classList.toggle('active', isReserve);
+      document.getElementById('tab-payout')?.classList.toggle('active', !isReserve);
+      document.getElementById('section-reserve')?.classList.toggle('hidden', !isReserve);
+      document.getElementById('section-payout')?.classList.toggle('hidden', isReserve);
+      document.getElementById('round-wrap')?.classList.toggle('hidden', !isReserve);
+
+      const pill = document.getElementById('formula-pill');
+      const desc = document.getElementById('formula-desc');
+      if (pill) pill.textContent = isReserve ? '기본계산식 · (월 평균임금 × 1/12) × 실제 참여 개월 수' : '지급·기적립 정산 · 지급기준액 − 기적립액';
+      if (desc) {
+        desc.textContent = isReserve
+          ? '해당 과제 참여 기간 중 월 평균임금 × 1/12 × 실제 참여 개월 수 기준으로 과제별 적립액을 산출합니다.'
+          : '과제별 지급기준액에서 이미 적립한 금액을 빼서 정산 차액을 산출합니다.';
+      }
+    }
+
+    function printNotice() {
+      try {
+        window.print();
+      } catch (e) {
+        showToast('이 환경에서는 인쇄를 사용할 수 없습니다. 기안문을 복사해 사용해 주세요.');
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      applyTabVisualState(tab);
+      // 직접 수정한 메일 제목·본문은 유지하고, 수정하지 않은 항목만 새 탭 내용으로 갱신
+      syncAllOutputs(false);
+    }
+
+    window.addEventListener('paste', handleGlobalPaste);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // 이전 버전이 이 브라우저에 저장해 둔 기록이 남아 있으면 삭제합니다 (이 앱은 더 이상 저장하지 않습니다)
+      try {
+        ['ajou_severance_realtime_app_v1', 'ajou_severance_realtime_app_v2'].forEach((k) => localStorage.removeItem(k));
+      } catch (e) {}
+      applyTabVisualState(currentTab);
+      updateTenureSummary();
+      updateOcrRunButton();
+      renderPersonTabs();
+      renderReserve();
+      renderPayout();
+      syncAllOutputs(false);
+    });
+  </script>
+</body>
+</html>
