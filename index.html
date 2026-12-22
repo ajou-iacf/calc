@@ -2846,7 +2846,7 @@ function resetReserveRows() {
 
       const pill = document.getElementById('formula-pill');
       const desc = document.getElementById('formula-desc');
-      if (pill) pill.textContent = isReserve ? '기본계산식 · (월 평균임금 × 1/12) × 실제 참여 개월 수' : '지급·기적립 정산 · 지급기준액 − 기적립액';
+      if (pill) pill.textContent = isReserve ? '기본계산식 = (월 평균임금 × 1/12) × 실제 참여 개월 수' : '지급·기적립 정산 : 지급기준액 − 기적립액';
       if (desc) {
         desc.textContent = isReserve
           ? '해당 과제 참여 기간 중 월 평균임금 × 1/12 × 실제 참여 개월 수 기준으로 과제별 적립액을 산출합니다.'
