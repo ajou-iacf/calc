@@ -189,12 +189,57 @@
     }
     .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    /* 인쇄: 전자결재 기안문 미리보기만 출력 */
+    /* 인쇄: 기안문 + 산출 근거 깔끔하게 출력 */
+    @page {
+      size: A4 portrait;
+      margin: 15mm 12mm;
+    }
     @media print {
-      .no-print { display: none !important; }
-      body { background: #ffffff; }
-      .card { box-shadow: none; border: 0; }
-      .card-pad { padding: 0; }
+      .no-print,
+      header,
+      #toast,
+      #ocr-dropzone,
+      textarea,
+      button,
+      aside.guide-panel { display: none !important; }
+
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 10pt;
+      }
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .card {
+        box-shadow: none !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin-bottom: 16px !important;
+        page-break-inside: avoid;
+      }
+      .card-pad { padding: 0 !important; }
+
+      /* 기안문 스크롤 및 높이 제한 해제 */
+      #gulim-notice-container {
+        max-height: none !important;
+        overflow: visible !important;
+        border: 0 !important;
+        padding: 0 !important;
+        page-break-after: always; /* 기안문 다음 페이지부터 산출 근거 시작 */
+      }
+
+      /* 표 인쇄 시 잘림 방지 및 테두리 선명하게 */
+      .overflow-x-auto { overflow: visible !important; }
+      table {
+        min-width: 0 !important;
+        width: 100% !important;
+        border-collapse: collapse !important;
+      }
+      tr { page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -238,7 +283,7 @@
     </section>
 
     <!-- 대상 연구원 기본정보 + 캡처 자동입력 -->
-    <section class="card card-pad no-print space-y-5">
+    <section class="card card-pad space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-3">
           <h2 class="card-title">대상 연구원 기본정보</h2>
@@ -360,7 +405,7 @@
         </div>
       </div>
 
-      <div class="card card-pad no-print space-y-4">
+      <div class="card card-pad space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <span class="pill-soft">적립 산출 결과</span>
@@ -467,7 +512,7 @@
       </div>
 
       <!-- 퇴직금 총액 자동 계산 패널 (2가지 기준 비교) -->
-      <div class="card card-pad no-print space-y-4">
+      <div class="card card-pad space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span class="pill-soft">퇴직금 산정</span>
@@ -552,7 +597,7 @@
       </div>
 
       <!-- 상단 표: 기적립 과제 현황 -->
-      <div class="card card-pad no-print space-y-4">
+      <div class="card card-pad space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <span class="pill-soft">① 확정 재원</span>
@@ -598,7 +643,7 @@
       </div>
 
       <!-- 하단 표: 당해지급액(추가 지급) 재원 -->
-      <div class="card card-pad no-print space-y-4">
+      <div class="card card-pad space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <span class="pill-yellow">② 추가 재원</span>
@@ -665,12 +710,12 @@
       <div id="gulim-notice-container" contenteditable="true" oninput="markNoticeEdited()" class="gulim-notice-doc border border-slate-300 rounded-xl p-5 bg-white overflow-auto max-h-[450px] space-y-3 focus:outline-none focus:ring-2 focus:ring-blue-400"></div>
     </section>
 
-    <!-- 내보내기 및 메일 -->
-    <section class="card card-pad no-print space-y-5">
+    <!-- 내보내기 및 메일 (2번 지급 탭에서만 표시) -->
+    <section id="section-export" class="card card-pad no-print space-y-5 hidden">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h2 class="card-title">산출 결과 내보내기 및 과제담당자 메일 발송</h2>
-          <p class="text-xs text-slate-500">현재 선택된 탭의 산출 내역을 클립보드로 복사하거나, 기본 메일 앱의 작성창을 엽니다.</p>
+          <h2 class="card-title">임용부서 담당자 메일 발송</h2>
+          <p class="text-xs text-slate-500">임용부서 담당자를 선택해 받는 사람·제목·본문이 채워진 Google 메일(Gmail) 작성창을 새 탭으로 엽니다.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="resetMailBodyToSummary()">최신 산출내역으로 맞추기</button>
@@ -681,8 +726,21 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
         <div class="lg:col-span-5 space-y-3">
           <div>
-            <label for="mail-to-input" class="block text-xs font-semibold text-slate-600 mb-1">받는 사람 이메일 (과제담당자 / 연구원)</label>
+            <label for="mail-dept-select" class="block text-xs font-semibold text-slate-600 mb-1">임용부서 담당자 빠른 선택</label>
+            <select id="mail-dept-select" class="input-field bg-white" onchange="onMailDeptChange(this.value)">
+              <option value="">-- 직접 입력 / 부서 선택 --</option>
+              <option value="총무팀">총무팀 (계약직원)</option>
+              <option value="연구팀">연구팀 (연구원)</option>
+              <option value="교원팀">교원팀 (특임교원)</option>
+            </select>
+          </div>
+          <div>
+            <label for="mail-to-input" class="block text-xs font-semibold text-slate-600 mb-1">받는 사람 이메일</label>
             <input id="mail-to-input" type="email" class="input-field" placeholder="예: sample@ajou.ac.kr" />
+          </div>
+          <div>
+            <label for="mail-cc-input" class="block text-xs font-semibold text-slate-600 mb-1">참조(CC) 이메일 <span class="font-normal text-slate-400">(여러 명은 콤마 , 로 구분)</span></label>
+            <input id="mail-cc-input" type="text" class="input-field text-xs" placeholder="예: me@ajou.ac.kr, other@ajou.ac.kr" />
           </div>
           <div>
             <label for="mail-subject-input" class="block text-xs font-semibold text-slate-600 mb-1">메일 제목</label>
@@ -691,14 +749,14 @@
               onchange="markMailFieldEdited('mail-subject-input');" />
           </div>
           <button type="button" class="btn-primary w-full flex items-center justify-center gap-2 py-2.5" onclick="sendEmailToManager()">
-            <span>담당자에게 메일 발송 (작성창 열기)</span>
+            <span>Gmail 작성창 열기 (새 탭)</span>
           </button>
-          <p class="text-[11px] text-slate-500">작성창이 열리지 않는 환경에서는 제목과 본문이 클립보드에 복사되므로 메일 앱에 붙여넣으면 됩니다.</p>
+          <p class="text-[11px] text-slate-500">학교 구글 계정으로 로그인된 브라우저에서 받는 사람·제목·본문이 채워진 Gmail 새 탭이 열립니다. (보내기 버튼만 클릭하세요)</p>
         </div>
 
-        <div class="lg:col-span-7">
+        <div class="lg:col-span-7 flex flex-col">
           <label for="mail-body-preview" class="block text-xs font-semibold text-slate-600 mb-1">메일 본문 미리보기 (직접 수정 가능)</label>
-          <textarea id="mail-body-preview" rows="7" class="input-field font-mono text-xs"
+          <textarea id="mail-body-preview" rows="14" class="input-field font-mono text-xs flex-1 min-h-[300px]"
             oninput="markMailFieldEdited('mail-body-preview');"
             onchange="markMailFieldEdited('mail-body-preview');"></textarea>
         </div>
@@ -2473,8 +2531,8 @@ function resetReserveRows() {
           <tr>
             <td style="${G_TD('left')}">${infoLines}</td>
             <td style="${G_TD('center')}">${e(personPeriod)}</td>
-            <td style="${G_TD('right')}">${e(fmtNum(r.payAmount))}</td>
-            <td style="${G_TD('center')}">당해지급</td>
+            <td style="${G_TD('right', true)}">${e(fmtNum(r.payAmount))}</td>
+            <td style="${G_TD('center', true)}">당해지급</td>
           </tr>`);
       });
 
@@ -2495,31 +2553,35 @@ function resetReserveRows() {
 
       const detailTable = `
         <table style="${G_TABLE}">
+          <colgroup>
+            <col style="width:52%;" />
+            <col style="width:20%;" />
+            <col style="width:15%;" />
+            <col style="width:13%;" />
+          </colgroup>
           <thead>
             <tr>
-              <th style="${G_TH('22%')}">재직기간</th>
-              <th colspan="2" style="${G_TH('60%')}">퇴직금 산출 계산식</th>
-              <th style="${G_TH('18%')}">퇴직금액</th>
+              <th colspan="2" style="${G_TH('72%')}">퇴직금 산출 계산식</th>
+              <th colspan="2" style="${G_TH('28%')}">퇴직금액</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style="${G_TD('center')}">${e(personPeriod)}</td>
               <td colspan="2" style="${G_TD('left')}">
                 ◎ 퇴직금 = [(1일 평균임금 × 30일) × (총 재직일수 / 365)]<br/>
                 · 근속일수 : ${e(tenureDaysText)}<br/>
                 ${calcBasisLine}
               </td>
-              <td style="${G_TD('right', true)}">${e(formatWon(displayTotal))}</td>
+              <td colspan="2" style="${G_TD('right', true)}">${e(formatWon(displayTotal))}</td>
             </tr>
             <tr>
               <th colspan="4" style="${G_TH('100%')}">재원</th>
             </tr>
             <tr>
-              <th style="${G_TH('46%')}">과제정보</th>
-              <th style="${G_TH('22%')}">적립기간</th>
-              <th style="${G_TH('16%')}">금액(원)</th>
-              <th style="${G_TH('16%')}">비고</th>
+              <th style="${G_TH('52%')}">과제정보</th>
+              <th style="${G_TH('20%')}">참여기간</th>
+              <th style="${G_TH('15%')}">금액(원)</th>
+              <th style="${G_TH('13%')}">비고</th>
             </tr>
             ${resourceRows}
           </tbody>
@@ -2641,25 +2703,59 @@ function resetReserveRows() {
           });
           lines.push(`▶ 과제별 적립액 합계: ${formatWon(selected.reduce((acc, r) => acc + calcSingleReserve(r), 0))}`);
         }
-      } else if (payoutRows.length === 0) {
-        lines.push('- 정산 대상 과제가 없습니다.');
+        return lines.join('\n');
+      }
+
+      // 2번 지급 탭 메일 본문
+      const tenureDays = getPayoutTenureDays();
+      const totalSev = parseNum(document.getElementById('payout-total-input')?.value);
+      const totalPrior = payoutRows.reduce((acc, r) => acc + (Number(r.priorReserve) || 0), 0);
+      const totalCurrent = payoutCurrentRows.reduce((acc, r) => acc + (Number(r.payAmount) || 0), 0);
+      const displayTotal = totalSev > 0 ? totalSev : (totalPrior + totalCurrent);
+      const modeLabel = lastSevMeta.mode === 'all'
+        ? '전체 평균임금 기준'
+        : (lastSevMeta.mode === '3m' ? '최종 3개월 평균임금 기준' : '직접 입력');
+
+      const out = [
+        `안녕하세요, ${dept || '[소속명]'} 입니다.`,
+        '아래 대상자의 퇴직금 산출 및 재원 내역을 보내드리오니 검토 부탁드립니다.',
+        '',
+        `■ 대상자: ${personInfo}${tenureDays > 0 ? ` (근속일수: ${fmtNum(tenureDays)}일)` : ''}`,
+        `■ 최종 퇴직금 총액: ${formatWon(displayTotal)} (${modeLabel}${lastSevMeta.daily ? `, 1일 평균임금 ${fmtNum(lastSevMeta.daily)}원` : ''})`,
+        ''
+      ];
+
+      out.push(`[1] 기적립 과제 현황 (합계: ${formatWon(totalPrior)})`);
+      if (payoutRows.length === 0) {
+        out.push('- 해당 없음');
       } else {
         payoutRows.forEach((r, idx) => {
-          lines.push(
-            `${idx + 1}) [${(r.code || '과제번호 미입력').trim()}] ${(r.name || '과제명 미입력').trim()} ` +
-            `(연구책임자: ${(r.pi || '연구책임자 미입력').trim()}): ` +
-            `지급기준액 ${formatWon(r.basisAmount)} - 기적립액 ${formatWon(r.priorReserve)} = 차액 ${formatWon(calcPayoutDiff(r))}`
-          );
+          out.push(`  ${idx + 1}) [${(r.code || '과제번호 미입력').trim()}] ${(r.name || '과제명 미입력').trim()} (책임자: ${(r.pi || '-').trim()}) : ${formatWon(r.priorReserve)}`);
         });
-        lines.push(`▶ 정산 차액 합계: ${formatWon(payoutRows.reduce((acc, r) => acc + calcPayoutDiff(r), 0))}`);
       }
-      return lines.join('\n');
+
+      out.push('');
+      out.push(`[2] 당해지급액(추가 지급) 재원 (합계: ${formatWon(totalCurrent)})`);
+      if (payoutCurrentRows.length === 0) {
+        out.push('- 해당 없음');
+      } else {
+        payoutCurrentRows.forEach((r, idx) => {
+          out.push(`  ${idx + 1}) [${(r.code || '과제번호 미입력').trim()}] ${(r.name || '과제명 미입력').trim()} (책임자: ${(r.pi || '-').trim()}) : ${formatWon(r.payAmount)}`);
+        });
+      }
+
+      out.push('');
+      out.push('위 내역 확인 후 회신 부탁드립니다. 감사합니다.');
+      return out.join('\n');
     }
 
     function mailSubjectText() {
+      const dept = (document.getElementById('emp-dept')?.value || '').trim() || '소속명';
       const personName = (document.getElementById('emp-name')?.value || '대상자').trim();
-      const tabLabel = currentTab === 'reserve' ? '퇴직금 적립 산출 내역' : '퇴직금 지급·기적립액 정산 내역';
-      return `[아주대 퇴직금] ${personName} ${tabLabel}`;
+      const tabLabel = currentTab === 'reserve'
+        ? '퇴직금 적립 산출 내역 검토 요청'
+        : '퇴직금 지급·기적립액 정산 내역 검토 요청';
+      return `[${dept}] ${personName} ${tabLabel}`;
     }
 
     function markMailFieldEdited(fieldId) {
@@ -2689,12 +2785,34 @@ function resetReserveRows() {
       copyTextToClipboard(subject ? `제목: ${subject}\n\n${bodyText}` : bodyText, '계산 내역 전체가 클립보드에 복사되었습니다.');
     }
 
+    // 임용부서별 담당자 이메일 주소 (실제 주소로 수정해서 사용하세요)
+    const DEPT_EMAILS = {
+      '총무팀': '',
+      '연구팀': 'msl@ajou.ac.kr',
+      '교원팀': ''
+    };
+
+    // 참조(CC) 기본 이메일 주소 (본인 메일 주소를 넣어두면 기본값으로 자동 입력됩니다)
+    const DEFAULT_CC_EMAIL = 'yuyi88@ajou.ac.kr';
+
+    function onMailDeptChange(dept) {
+      const toEl = document.getElementById('mail-to-input');
+      if (!toEl) return;
+      if (dept && DEPT_EMAILS[dept]) {
+        toEl.value = DEPT_EMAILS[dept];
+        showToast(`${dept} 담당자 이메일을 입력했습니다.`);
+      } else if (dept) {
+        toEl.focus();
+        showToast(`${dept} 이메일 주소가 아직 비어 있습니다. 직접 입력해 주세요.`);
+      }
+    }
+
     function sendEmailToManager() {
       try {
         const toEl = document.getElementById('mail-to-input');
         const toAddr = (toEl?.value || '').trim();
         if (!toAddr) {
-          showToast('받는 사람 이메일 주소를 입력해 주세요.');
+          showToast('받는 사람 이메일 주소를 입력하거나 임용부서를 선택해 주세요.');
           toEl?.focus();
           return;
         }
@@ -2702,17 +2820,17 @@ function resetReserveRows() {
         const bodyText = (document.getElementById('mail-body-preview')?.value || '').trim() || buildMailBodyText();
 
         // 어떤 환경에서도 내용을 잃지 않도록 먼저 클립보드에 복사
-        copyTextToClipboard(`제목: ${subject}\n\n${bodyText}`, '제목과 본문을 복사했습니다. 메일 작성창이 열리지 않으면 붙여넣기(Ctrl+V) 해 주세요.');
+        copyTextToClipboard(`제목: ${subject}\n\n${bodyText}`, 'Gmail 작성창을 엽니다. (내용은 클립보드에도 복사됨)');
 
-        const normalizedBody = bodyText.replace(/\r?\n/g, '\r\n');
-        let mailtoUrl = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(normalizedBody)}`;
-        if (mailtoUrl.length > 2000) {
-          mailtoUrl = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent('클립보드에 복사된 산출 내역을 붙여넣기(Ctrl+V)해 주세요.')}`;
-        }
-        window.location.href = mailtoUrl;
+        const ccRaw = (document.getElementById('mail-cc-input')?.value || '').trim();
+        const ccClean = ccRaw.split(',').map((s) => s.trim()).filter(Boolean).join(',');
+        let gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toAddr)}`;
+        if (ccClean) gmailUrl += `&cc=${encodeURIComponent(ccClean)}`;
+        gmailUrl += `&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+        window.open(gmailUrl, '_blank', 'noopener,noreferrer');
       } catch (err) {
         console.error('sendEmailToManager error:', err);
-        showToast('메일 작성창을 여는 중 오류가 발생했습니다. 복사된 내용을 메일 앱에 붙여넣어 주세요.');
+        showToast('Gmail 작성창을 여는 중 오류가 발생했습니다. 복사된 내용을 메일 앱에 붙여넣어 주세요.');
       }
     }
 
@@ -2723,6 +2841,7 @@ function resetReserveRows() {
       document.getElementById('tab-payout')?.classList.toggle('active', !isReserve);
       document.getElementById('section-reserve')?.classList.toggle('hidden', !isReserve);
       document.getElementById('section-payout')?.classList.toggle('hidden', isReserve);
+      document.getElementById('section-export')?.classList.toggle('hidden', isReserve);
       document.getElementById('round-wrap')?.classList.toggle('hidden', !isReserve);
 
       const pill = document.getElementById('formula-pill');
@@ -2763,6 +2882,7 @@ function resetReserveRows() {
       renderPersonTabs();
       renderReserve();
       renderPayout();
+      if (DEFAULT_CC_EMAIL) setVal('mail-cc-input', DEFAULT_CC_EMAIL);
       syncAllOutputs(false);
     });
   </script>
