@@ -255,10 +255,12 @@
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-ink">교외연구과제 퇴직금 계산기</h1>
         </div>
       </div>
-      <div class="tab-wrap self-start md:self-auto">
-        <button id="tab-reserve" type="button" class="tab-btn active" onclick="switchTab('reserve')">1. 퇴직금 적립</button>
-        <button id="tab-payout" type="button" class="tab-btn" onclick="switchTab('payout')">2. 퇴직금 지급</button>
-        <a href="manual.html" target="_blank" class="tab-btn" style="text-decoration: none;">사용자 매뉴얼</a>
+      <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
+        <div class="tab-wrap">
+          <button id="tab-reserve" type="button" class="tab-btn active" onclick="switchTab('reserve')">1. 퇴직금 적립</button>
+          <button id="tab-payout" type="button" class="tab-btn" onclick="switchTab('payout')">2. 퇴직금 지급</button>
+        </div>
+        <a href="manual.html" target="_blank" class="chip-btn" style="text-decoration: none; background-color: #fde047; color: #4a3b00;">? 사용법</a>
       </div>
     </div>
   </header>
