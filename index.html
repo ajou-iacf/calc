@@ -3498,7 +3498,7 @@ function resetReserveRows() {
     }
 
     function syncAllOutputs(forceMailReset) {
-      renderGulimNoticePreview();
+      recalcSeveranceComparison(); // 임용 종료일에 맞춘 최종 3개월 기간 표도 함께 갱신 (내부에서 기안문 미리보기도 갱신)
       const subjectEl = document.getElementById('mail-subject-input');
       const bodyEl = document.getElementById('mail-body-preview');
       if (subjectEl && (forceMailReset || subjectEl.dataset.edited !== '1')) subjectEl.value = mailSubjectText();
@@ -3784,8 +3784,4 @@ function resetReserveRows() {
       renderReserve();
       renderPayout();
       if (DEFAULT_CC_EMAIL) setVal('mail-cc-input', DEFAULT_CC_EMAIL);
-      syncAllOutputs(false);
-    });
-  </script>
-</body>
-</html>
+      syncA
