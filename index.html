@@ -489,6 +489,47 @@
 
     <!-- 2번 탭 -->
     <section id="section-payout" class="hidden space-y-5">
+      <div id="step-p-paste" class="card card-pad no-print space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="pill-soft">지급·기적립 정산</span>
+              <span class="text-xs font-semibold text-muted">AIMS2 [퇴직금과제현황] 엑셀 호환</span>
+            </div>
+            <h2 class="card-title mt-2 flex items-center gap-2">과제별 기적립액 정산 계산기 <a data-manual="#sec4" target="_blank" rel="noopener" class="help-q" title="이 부분의 사용법 보기 (팝업)" aria-label="사용법 보기">?</a></h2>
+            <p class="text-sm text-muted mt-1">AIMS2 엑셀을 붙여넣어 <strong>기적립 과제</strong>를 분리하고, 부족분을 부담할 <strong>당해지급 재원</strong>을 배분합니다. 아래에서 산정한 퇴직금 총액이 재원 배분의 기준이 됩니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="chip-btn" onclick="resetPayoutAll()">초기화</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="pill-yellow">엑셀 붙여넣기</span>
+          <span class="text-sm font-bold text-ink">AIMS2 [퇴직금과제현황] 표를 복사(Ctrl+C) 후 붙여넣기 (Ctrl+V)</span>
+        </div>
+
+        <div class="space-y-3">
+          <div class="min-w-0 space-y-3">
+            <textarea
+              id="payout-excel-input"
+              rows="3"
+              class="dropzone font-mono"
+              placeholder="여기에 AIMS2 [퇴직금과제현황] 엑셀 표를 복사(Ctrl+C) 후 붙여넣기(Ctrl+V) 하세요.&#10;기적립액이 있는 과제는 [기적립 과제 현황]에 자동 배치되며, 전체 과제는 하단 [당해지급 재원] 드롭다운에서 언제든 선택할 수 있습니다."
+            ></textarea>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p class="text-xs text-muted">급여합계(Q열)가 0원이고 기적립액도 0원인 행은 자동 제외됩니다.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn-secondary" onclick="applyPayoutExcelPaste(true)">기존 목록에 추가</button>
+                <button type="button" class="btn-primary" onclick="applyPayoutExcelPaste(false)">엑셀 데이터 반영하기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 퇴직금 총액 자동 계산 패널 (2가지 기준 비교) -->
       <div id="step-p-sev" class="card card-pad space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -550,7 +591,7 @@
               <span id="sev-badge-all" class="hidden pill-yellow">적용됨</span>
             </div>
             <div class="text-xs text-muted bg-white border border-slate-200 rounded-xl px-3 py-2.5 space-y-1">
-              <p>AIMS2 엑셀에서 불러온 <strong class="text-ink">급여합계(Q열) 총합</strong>을 실제 재직일수로 나눕니다. (아래 정산 계산기에서 엑셀을 붙여넣으면 채워집니다)</p>
+              <p>AIMS2 엑셀에서 불러온 <strong class="text-ink">급여합계(Q열) 총합</strong>을 실제 재직일수로 나눕니다. (위에서 엑셀을 붙여넣으면 채워집니다)</p>
               <p>불러온 급여 총합: <strong id="sev-total-q-pay" class="text-ink">0원</strong></p>
             </div>
             <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-200">
@@ -570,47 +611,6 @@
               oninput="payoutTotalManual = true; updatePayoutSummaryBars(); renderGulimNoticePreview();"
               onchange="this.value = parseNum(this.value) ? fmtNum(parseNum(this.value)) : ''; payoutTotalManual = true; updatePayoutSummaryBars(); renderGulimNoticePreview();" />
             <button type="button" class="btn-secondary text-xs whitespace-nowrap" onclick="payoutTotalManual = false; recalcSeveranceComparison();">자동값 다시 적용</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="step-p-paste" class="card card-pad no-print space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="pill-soft">지급·기적립 정산</span>
-              <span class="text-xs font-semibold text-muted">AIMS2 [퇴직금과제현황] 엑셀 호환</span>
-            </div>
-            <h2 class="card-title mt-2 flex items-center gap-2">과제별 기적립액 정산 계산기 <a data-manual="#sec4" target="_blank" rel="noopener" class="help-q" title="이 부분의 사용법 보기 (팝업)" aria-label="사용법 보기">?</a></h2>
-            <p class="text-sm text-muted mt-1">AIMS2 엑셀을 붙여넣어 <strong>기적립 과제</strong>를 분리하고, 부족분을 부담할 <strong>당해지급 재원</strong>을 배분합니다. 위에서 산정한 퇴직금 총액이 기준이 됩니다.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" class="chip-btn" onclick="resetPayoutAll()">초기화</button>
-          </div>
-        </div>
-
-        <hr class="divider" />
-
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="pill-yellow">엑셀 붙여넣기</span>
-          <span class="text-sm font-bold text-ink">AIMS2 [퇴직금과제현황] 표를 복사(Ctrl+C) 후 붙여넣기 (Ctrl+V)</span>
-        </div>
-
-        <div class="space-y-3">
-          <div class="min-w-0 space-y-3">
-            <textarea
-              id="payout-excel-input"
-              rows="3"
-              class="dropzone font-mono"
-              placeholder="여기에 AIMS2 [퇴직금과제현황] 엑셀 표를 복사(Ctrl+C) 후 붙여넣기(Ctrl+V) 하세요.&#10;기적립액이 있는 과제는 [기적립 과제 현황]에 자동 배치되며, 전체 과제는 하단 [당해지급 재원] 드롭다운에서 언제든 선택할 수 있습니다."
-            ></textarea>
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <p class="text-xs text-muted">급여합계(Q열)가 0원이고 기적립액도 0원인 행은 자동 제외됩니다.</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" class="btn-secondary" onclick="applyPayoutExcelPaste(true)">기존 목록에 추가</button>
-                <button type="button" class="btn-primary" onclick="applyPayoutExcelPaste(false)">엑셀 데이터 반영하기</button>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -1273,7 +1273,7 @@
                 <td>
                   현재 탭의 작업 순서를 보여주며, 헤더와 함께 <strong>화면 위에 고정</strong>되어 스크롤해도 계속 보입니다. 단계를 누르면 해당 영역으로 이동합니다.<br />
                   · <strong>적립 탭:</strong> ① 연구원 정보 → ② 과제 불러오기 → ③ 확인·선택 → ④ 기안문 복사<br />
-                  · <strong>지급 탭:</strong> ① 연구원 정보 → ② 퇴직금 산정 → ③ 엑셀 붙여넣기 → ④ 재원 배분 → ⑤ 기안문 복사<br />
+                  · <strong>지급 탭:</strong> ① 연구원 정보 → ② 엑셀 붙여넣기 → ③ 퇴직금 산정 → ④ 재원 배분 → ⑤ 기안문 복사<br />
                   <span class="state-dot dot-done">✓</span> 완료 &nbsp; <span class="state-dot dot-warn">!</span> 확인 필요(예: 지급월수가 과제기간과 다름, 남은 배분 금액 있음) &nbsp; <span class="state-dot dot-cur">1</span> 지금 보고 있는 단계(스크롤하거나 단계를 누르면 따라 움직입니다)<br />
                   표시줄 오른쪽에는 핵심 합계가 항상 보입니다. (적립 탭: 선택 과제 수·적립액 합계 / 지급 탭: 필요액·남은 배분 금액)
                 </td>
@@ -1365,8 +1365,8 @@
         </div>
 
         <ol class="steps">
-          <li><strong>법정 퇴직금 총액 자동 계산:</strong> (기본정보 바로 아래) 임용 종료일 기준으로 자동 분할된 <strong>① 최종 3개월 평균임금(고용노동부 4행 방식)</strong> 칸에 기간별 기본급을 입력합니다. ② 전체 평균임금 기준(<code>총급여 ÷ 재직일수</code>, 엑셀을 붙여넣어야 계산됨)과 비교해 <strong>더 큰 금액이 자동 적용</strong>됩니다. (휴직 등 제외일수는 우측 상단에서 입력)</li>
           <li><strong>엑셀 붙여넣기 (과제별 기적립액 정산 계산기):</strong> AIMS2 <strong>[퇴직금과제현황]</strong> 엑셀 표를 복사해 붙여넣고 <span class="ui-btn">엑셀 데이터 반영하기</span>를 누릅니다. 기적립액이 0원보다 큰 과제는 <strong>[① 기적립 과제 현황]</strong> 표에 자동으로 분리됩니다. (급여합계·기적립액 모두 0원인 행은 자동 제외)</li>
+          <li><strong>법정 퇴직금 총액 자동 계산:</strong> 임용 종료일 기준으로 자동 분할된 <strong>① 최종 3개월 평균임금(고용노동부 4행 방식)</strong> 칸에 기간별 기본급을 입력합니다. ② 전체 평균임금 기준(<code>총급여 ÷ 재직일수</code>)과 비교해 <strong>더 큰 금액이 자동 적용</strong>됩니다. (휴직 등 제외일수는 우측 상단에서 입력)</li>
           <li><strong>당해지급 재원 배분:</strong> <strong>[② 당해지급액(추가 지급) 재원]</strong> 드롭다운에서 부족분을 부담할 과제를 선택하고 <span class="ui-btn">선택 과제 담기</span>를 누릅니다. <code>당해지급액</code>을 입력해 <strong>남은 배분 금액이 0원</strong>이 되도록 맞춥니다.</li>
         </ol>
         <div class="callout callout-info">
@@ -3683,8 +3683,8 @@ function resetReserveRows() {
       return {
         steps: [
           { label: '연구원 정보', target: 'sec-person', state: v('emp-name') && v('emp-id') && v('emp-dept') ? 'done' : 'todo' },
-          { label: '퇴직금 산정', target: 'step-p-sev', state: totalSev > 0 ? 'done' : 'todo' },
           { label: '엑셀 붙여넣기', target: 'step-p-paste', state: payoutAllExcelRows.length || payoutRows.some((r) => (r.code || r.name) && !String(r.name || '').startsWith('(예시)')) ? 'done' : 'todo' },
+          { label: '퇴직금 산정', target: 'step-p-sev', state: totalSev > 0 ? 'done' : 'todo' },
           { label: remain !== 0 && totalSev > 0 ? `재원 배분 (남은 ${fmtNum(remain)}원)` : '재원 배분', target: 'step-p-alloc', state: allocState },
           { label: '기안문 복사', target: 'col-notice', state: noticeCopied && totalSev > 0 ? 'done' : 'todo' }
         ],
@@ -3784,4 +3784,8 @@ function resetReserveRows() {
       renderReserve();
       renderPayout();
       if (DEFAULT_CC_EMAIL) setVal('mail-cc-input', DEFAULT_CC_EMAIL);
-      syncA
+      syncAllOutputs(false);
+    });
+  </script>
+</body>
+</html>
