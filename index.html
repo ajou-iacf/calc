@@ -335,6 +335,7 @@
         <div>
           <label for="emp-name" class="field-label">연구원 성명</label>
           <input id="emp-name" type="text" class="input-field" placeholder="예: 홍길동" oninput="handlePersonInput()" onchange="handlePersonInput()" />
+          <div id="emp-name-alts" class="flex flex-wrap gap-1 mt-1.5"></div>
         </div>
         <div>
           <label for="emp-id" class="field-label">사번</label>
@@ -1910,18 +1911,13 @@
       }, partial || {});
     }
 
+    // 처음에는 빈 표로 시작합니다 (예시 금액이 합계에 섞이지 않도록)
     function defaultReserveRows() {
-      return [newReserveRow({
-        id: 1, code: 'S-2026-A0000-00001', pi: '홍길동', name: '(예시) 연구과제명을 입력하세요',
-        manager: '김담당', months: 3, monthlyPay: 5000000, totalPay: 15000000, priorReserve: 0
-      })];
+      return [];
     }
 
     function defaultPayoutRows() {
-      return [{
-        id: 1, code: 'S-2026-A0000-00001', pi: '홍길동', name: '(예시) 연구과제명을 입력하세요',
-        totalPay: 10000000, basisAmount: 10000000, priorReserve: 4000000
-      }];
+      return [];
     }
 
     let reserveRows = defaultReserveRows();
@@ -2221,37 +2217,153 @@
     // 정밀 한글 학습 데이터(받지 못하면 기본 데이터로 자동 전환)
     const OCR_LANG_PATH_BEST = 'https://tessdata.projectnaptha.com/4.0.0_best';
 
-    // 작은 조회 바 캡처의 인식률을 높이기 위한 전처리: 확대 + 흑백 + 대비 + 흰 여백
-    async function prepareImageForOcr(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const scale = Math.min(4, Math.max(1.5, 3000 / img.width));
-              const pad = 24;
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.max(1, Math.round(img.width * scale)) + pad * 2;
-              canvas.height = Math.max(1, Math.round(img.height * scale)) + pad * 2;
-              const ctx = canvas.getContext('2d');
-              if (!ctx) { resolve(reader.result); return; }
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = 'high';
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
-              ctx.filter = 'grayscale(100%) contrast(100%) brightness(100%)';
-              ctx.drawImage(img, pad, pad, canvas.width - pad * 2, canvas.height - pad * 2);
-              resolve(canvas.toDataURL('image/png'));
-            } catch (err) {
-              resolve(reader.result);
-            }
-          };
-          img.onerror = () => reject(new Error('이미지 로드 실패'));
-          img.src = reader.result;
+    // 캡처에서 가로 전체 테두리선을 찾아 마지막 두 줄(연구자 행 / 신분구분 행)만 잘라내고,
+    // 4배 확대 + 흑백 이진화한 이미지(dataURL) 배열을 돌려줍니다.
+    // 박스 블러(분리형). 12px 비트맵 글꼴의 각진 ㅇ을 둥글게 만들어 ㅁ과의 혼동을 줄입니다.
+    function boxBlurGray(src, w, h, r) {
+      const k = 2 * r + 1;
+      const tmp = new Float32Array(src.length);
+      const out = new Float32Array(src.length);
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sum = 0;
+        for (let x = -r; x <= r; x++) sum += src[row + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = sum / k;
+          sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let y = -r; y <= r; y++) sum += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          out[y * w + x] = sum / k;
+          sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+        }
+      }
+      return out;
+    }
+
+    // 이름은 사전이 없어 자동 보정이 불가능하므로, 자주 헷갈리는 ㅇ↔ㅁ을 한 글자씩 바꾼 후보를 만듭니다.
+    function nameAltCandidates(name) {
+      const alts = new Set();
+      const chars = [...String(name || '')];
+      chars.forEach((ch, i) => {
+        const c = ch.charCodeAt(0) - 0xAC00;
+        if (c < 0 || c > 11171) return;
+        const ini = Math.floor(c / 588), med = Math.floor((c % 588) / 28), fin = c % 28;
+        const variants = [];
+        if (ini === 6) variants.push(11 * 588 + med * 28 + fin);   // 초성 ㅁ → ㅇ
+        if (ini === 11) variants.push(6 * 588 + med * 28 + fin);   // 초성 ㅇ → ㅁ
+        if (fin === 16) variants.push(ini * 588 + med * 28 + 21);  // 받침 ㅁ → ㅇ
+        if (fin === 21) variants.push(ini * 588 + med * 28 + 16);  // 받침 ㅇ → ㅁ
+        variants.forEach((v) => {
+          const cc = [...chars];
+          cc[i] = String.fromCharCode(0xAC00 + v);
+          alts.add(cc.join(''));
+        });
+      });
+      alts.delete(name);
+      return [...alts];
+    }
+
+    function showNameAlts(primary, extra) {
+      const box = document.getElementById('emp-name-alts');
+      const input = document.getElementById('emp-name');
+      if (!box || !input) return;
+      const list = [];
+      [...(extra || []), ...nameAltCandidates(primary)].forEach((n) => {
+        if (n && n !== primary && !list.includes(n)) list.push(n);
+      });
+      box.innerHTML = '';
+      input.classList.remove('date-check');
+      if (!primary || !list.length) return;
+      input.classList.add('date-check');
+      const label = document.createElement('span');
+      label.className = 'text-[11px] text-muted self-center';
+      label.textContent = '이름 확인:';
+      box.appendChild(label);
+      list.slice(0, 6).forEach((n) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-btn !py-0.5 !px-2 !text-[11px]';
+        b.textContent = n;
+        b.onclick = () => {
+          setVal('emp-name', n);
+          handlePersonInput();
+          showNameAlts(n, [primary]);
         };
-        reader.onerror = () => reject(new Error('파일 읽기 실패'));
-        reader.readAsDataURL(blob);
+        box.appendChild(b);
+      });
+      input.addEventListener('input', () => { box.innerHTML = ''; input.classList.remove('date-check'); }, { once: true });
+    }
+
+    async function prepareBandsForOcr(blob, opts = {}) {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        const url = URL.createObjectURL(blob);
+        i.onload = () => { URL.revokeObjectURL(url); resolve(i); };
+        i.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이미지 로드 실패')); };
+        i.src = url;
+      });
+
+      const w = img.width, h = img.height;
+      const c0 = document.createElement('canvas');
+      c0.width = w; c0.height = h;
+      const x0 = c0.getContext('2d', { willReadFrequently: true });
+      x0.drawImage(img, 0, 0);
+      const d = x0.getImageData(0, 0, w, h).data;
+      const gray = (x, y) => {
+        const i = (y * w + x) * 4;
+        return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      };
+
+      const lines = [];
+      for (let y = 0; y < h; y++) {
+        let c = 0;
+        for (let x = 0; x < w; x++) if (gray(x, y) < 235) c++;
+        if (c > w * 0.9) {
+          const last = lines[lines.length - 1];
+          if (last && y - last.end <= 1) last.end = y;
+          else lines.push({ start: y, end: y });
+        }
+      }
+
+      let bands = [[0, h - 1]];
+      if (lines.length >= 3) {
+        const [a, b, c] = lines.slice(-3);
+        bands = [[a.end + 1, b.start - 1], [b.end + 1, c.start - 1]];
+      }
+
+      const round = !!opts.round; // 돋보기·ㅇ/ㅁ 구분용: 블러로 글자 모서리를 둥글게 한 뒤 이진화
+      const scale = round ? 6 : 4, pad = 20, THRESHOLD = round ? 150 : 170;
+      return bands.map(([y0, y1]) => {
+        const bh = Math.max(1, y1 - y0 + 1);
+        const cv = document.createElement('canvas');
+        cv.width = w * scale + pad * 2;
+        cv.height = bh * scale + pad * 2;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.fillStyle = '#ffffff';
+        cx.fillRect(0, 0, cv.width, cv.height);
+        cx.imageSmoothingEnabled = true;
+        cx.imageSmoothingQuality = 'high';
+        cx.drawImage(c0, 0, y0, w, bh, pad, pad, w * scale, bh * scale);
+
+        const im = cx.getImageData(0, 0, cv.width, cv.height);
+        const p = im.data;
+        const n = cv.width * cv.height;
+        let gs = new Float32Array(n);
+        for (let i = 0, j = 0; j < n; i += 4, j++) {
+          gs[j] = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+        }
+        if (round) gs = boxBlurGray(gs, cv.width, cv.height, 3);
+        for (let i = 0, j = 0; j < n; i += 4, j++) {
+          const v = gs[j] < THRESHOLD ? 0 : 255;
+          p[i] = p[i + 1] = p[i + 2] = v;
+          p[i + 3] = 255;
+        }
+        cx.putImageData(im, 0, 0);
+        return cv.toDataURL('image/png');
       });
     }
 
@@ -2311,12 +2423,23 @@
       return tokens[0] || '';
     }
 
+    // 돋보기 아이콘 오인식(이름과 사번 사이의 영문 1~2자)을 지우고,
+    // 8~10자리 숫자 토큰 안의 O/l/I/S/B를 숫자로 되돌립니다.
+    function cleanOcrText(s) {
+      return String(s ?? '')
+        .replace(/(?<=[가-힣])\s+[A-Za-z&@#]{1,2}(?=\s+\d{8,10})/g, '')
+        .replace(/\b[0-9OoIlSB]{8,10}\b/g, (t) =>
+          t.replace(/[^0-9]/g, '').length >= 6
+            ? t.replace(/[Oo]/g, '0').replace(/[lI]/g, '1').replace(/S/g, '5').replace(/B/g, '8')
+            : t);
+    }
+
     function parseAimPersonInfoFromOcr(rawText) {
       const cleanedText = String(rawText ?? '')
         .replace(/[|]/g, ' ')
         .replace(/[“”"]/g, ' ')
         .replace(/\r/g, '\n');
-      const singleLine = cleanedText.replace(/\s+/g, ' ').trim();
+      const singleLine = cleanOcrText(cleanedText.replace(/\s+/g, ' ').trim());
       const result = { dept: '', rank: '', name: '', id: '', start: '', end: '' };
       const isBlocked = (w) => OCR_BLOCKED_WORDS.includes(w);
 
@@ -2338,7 +2461,7 @@
       if (!result.name && idIdx > 0) {
         // 사번 앞쪽 영역에서 '연구자' 라벨이 있다면 그 사이 문자열을 사용
         const beforeId = singleLine.slice(0, idIdx).replace(/[^가-힣A-Za-z\s]/g, ' ').trim();
-        const engMatch = beforeId.match(/([A-Z][A-Za-z\s]{2,})$/);
+        const engMatch = beforeId.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)$/);
         if (engMatch) {
           result.name = engMatch[1].trim();
         } else {
@@ -2455,26 +2578,41 @@
       setOcrStatus('캡처 이미지를 전처리하고 한글 OCR을 실행하는 중입니다...', '외부 서버 전송 없이 브라우저에서 직접 인식 중');
 
       try {
-        const preparedDataUrl = await prepareImageForOcr(blob);
+        const urls = await prepareBandsForOcr(blob);
         const worker = await getKorOcrWorker();
 
-        // 인식 방식(블록 / 한 줄)을 바꿔 두 번 읽고, 더 많은 항목을 채운 결과를 사용
+        // 줄 단위 이미지이므로 psm 7(한 줄)을 먼저 쓰고, 항목이 적게 채워지면 psm 6으로 재시도
         let best = null;
-        const passes = [{ psm: '6', label: '블록' }, { psm: '7', label: '한 줄' }];
+        const passes = [{ psm: '7', label: '줄 단위' }, { psm: '6', label: '블록' }];
         for (let i = 0; i < passes.length; i++) {
           setOcrStatus(`캡처 화면의 인적사항을 인식하는 중입니다... (${i + 1}/${passes.length})`, `${passes[i].label} 방식으로 분석 중`);
           await worker.setParameters({ tessedit_pageseg_mode: passes[i].psm, preserve_interword_spaces: '1' });
-          const { data } = await worker.recognize(preparedDataUrl);
-          const text = data?.text || '';
+          let text = '';
+          for (const u of urls) {
+            const { data } = await worker.recognize(u);
+            text += (data?.text || '').trim() + '\n';
+          }
           const info = parseAimPersonInfoFromOcr(text);
           const score = Object.values(info.parsed).filter(Boolean).length;
           if (!best || score > best.score || (score === best.score && text.length > best.len)) {
             best = { ...info, score, len: text.length };
           }
+          if (best.score >= 6) break;
         }
 
         const parsed = best.parsed;
         const cleanedSingleLine = best.cleanedSingleLine;
+
+        // 이름 줄만 '둥글게' 전처리로 한 번 더 읽어, 결과가 다르면 이름 후보로 제시
+        const altNames = [];
+        try {
+          setOcrStatus('이름 글자를 한 번 더 확인하는 중입니다...', 'ㅇ/ㅁ 혼동 점검');
+          const roundUrls = await prepareBandsForOcr(blob, { round: true });
+          await worker.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });
+          const r2 = await worker.recognize(roundUrls[0]);
+          const n2 = parseAimPersonInfoFromOcr(((r2 && r2.data && r2.data.text) || '') + '\n').parsed.name;
+          if (n2 && n2 !== parsed.name) altNames.push(n2);
+        } catch (e) { console.warn('이름 재확인 실패', e); }
 
         // 알려진 신분 목록에 가까우면 보정 (예: 면구원 → 연구원)
         const fixes = [];
@@ -2503,6 +2641,7 @@
           }
         });
 
+        showNameAlts(parsed.name, altNames);
         updateTenureSummary();
         syncAllOutputs(false);
 
